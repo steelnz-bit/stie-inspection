@@ -1,6 +1,6 @@
 // Keeps the app working without signal. App files: network first, saved copy when offline.
 // Fonts and libraries: saved copy first. Address lookups and Claude are never cached.
-const V = 'site-inspection-v2';
+const V = 'site-inspection-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

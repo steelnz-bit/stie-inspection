@@ -628,8 +628,8 @@ const claudeKey=()=>{try{return localStorage.getItem(KEYNAME)||''}catch(e){retur
 function openSettings(){const k=claudeKey();
   sheet(`<div class="sh-h"><button class="ghost" data-a="close">Done</button><b>Settings</b><span style="width:60px"></span></div><div class="sh-b">
   <h3>Claude for Walk and talk</h3>
-  <p>Claude can turn your Walk and talk notes into report observations. This needs a Claude API key, which is billed by Anthropic for each use. Without one, Add as plain notes still works.</p>
-  <p class="hint">Create a key at platform.claude.com under API keys. It is kept on this phone only, and your notes go to Anthropic only when you tap Write observations with Claude.</p>
+  <p>Claude can check your Walk and talk photos and turn your notes into report observations. This needs a Claude API key, which is billed by Anthropic for each use. Without one, Add as plain notes still works.</p>
+  <p class="hint">Create a key at platform.claude.com under API keys. It is kept on this phone only.  Your notes and Walk and talk photos go to Anthropic only when you tap Check photos and write notes with Claude.</p>
   ${k?`<p><b>A key is saved on this phone.</b></p><div class="row"><button class="danger" data-a="delkey">Remove key</button></div>`:`<label for="st-key">Claude API key</label><input id="st-key" type="password" autocomplete="off" placeholder="sk-ant-…"><div class="row"><button class="pri" data-a="savekey">Save key</button></div>`}
   <h3>Address lookup</h3><p class="hint">Use my location and address suggestions use OpenStreetMap's free lookup service, so the address you type and your location are sent to it.</p>
   <h3>Storage</h3><p class="hint">Inspections and photos are saved in this browser on this phone only. ${esc(usage)}</p></div>`,'settings',null)}

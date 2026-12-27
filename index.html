@@ -70,6 +70,10 @@ p{margin:8px 0}
 .cam video.flash{animation:fl .3s}
 @keyframes fl{from{opacity:.15}}
 .shut{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:78px;height:78px;border-radius:50%;background:#fff;border:7px solid var(--hv);padding:0;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.rec{position:absolute;top:10px;right:10px;background:#d92d20;color:#fff;font-weight:800;font-size:14px;border-radius:6px;padding:2px 8px}
+.rec[hidden]{display:none}
+.mini2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mini2 img{width:64px;height:48px;object-fit:cover;border-radius:6px}
+.pchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.pchk label{margin:0;position:relative;display:block;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);color:var(--ink);font-weight:400;font-size:13px;line-height:1.3}.pchk img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.pchk input{position:absolute;top:6px;right:6px;width:26px;height:26px;min-height:0;accent-color:var(--mark)}.pchk span{display:block;padding:6px 8px}.pchk .bad{color:var(--danger);font-weight:600}
 .camtag{position:absolute;top:10px;left:10px;right:10px;color:#fff;font-weight:600;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
 input.big{font-size:20px;font-weight:800}
 .segc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
@@ -390,14 +394,14 @@ async function delInsp(){const c=cur;if(!await ask(`Delete the inspection at ${c
 
 /* ---------- sheet, dialog, toast ---------- */
 function sheet(html,kind,ref){if(listening)dict?.stop().catch(()=>{});sh.innerHTML=html;sh.classList.add('on');document.body.classList.add('lock');shKind=kind;shRef=ref;sh.scrollTop=0}
-function closeSheet(){if(shKind==='photo')flushPhoto();if(shKind==='walk'){saveWalk(true);camOff();relLock()}if(listening)dict?.stop().catch(()=>{});sh.classList.remove('on');sh.innerHTML='';document.body.classList.remove('lock');shKind=null;shRef=null;od=null}
+function closeSheet(){if(shKind==='photo')flushPhoto();if(shKind==='walk'){stopRec();saveWalk(true);camOff();relLock()}if(listening)dict?.stop().catch(()=>{});sh.classList.remove('on');sh.innerHTML='';document.body.classList.remove('lock');shKind=null;shRef=null;od=null}
 function ask(msg,ok){return new Promise(res=>{$('#dlg-msg').textContent=msg;$('#dlg-ok').textContent=ok||'OK';const d=$('#dlg');d.hidden=false;$('#dlg-no').focus();
   const done=v=>{d.hidden=true;$('#dlg-ok').onclick=$('#dlg-no').onclick=null;res(v)};$('#dlg-ok').onclick=()=>done(true);$('#dlg-no').onclick=()=>done(false)})}
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button data-a="undo">Undo</button>':''}`;t.hidden=false;undoFn=undo||null;clearTimeout(tTimer);tTimer=setTimeout(()=>{t.hidden=true;undoFn=null},undo?8000:2800)}
 
 /* ---------- dictation ---------- */
 const micBtn=id=>`<button type="button" class="mic" data-a="mic" data-for="${id}" aria-label="Dictate">${ICON.mic}</button>`;
-function markMics(){document.querySelectorAll('.mic').forEach(b=>b.classList.toggle('on',listening&&b.dataset.for===dictFor));const wl=$('#wk-listen');if(wl){const on=listening&&dictFor==='__walk';wl.classList.toggle('on-air',on);wl.innerHTML=ICON.mic+(on?'Pause listening':'Start listening')}$('#listen').hidden=!listening;if(!listening)$('#interim').textContent='Listening…'}
+function markMics(){document.querySelectorAll('.mic').forEach(b=>b.classList.toggle('on',listening&&b.dataset.for===dictFor));syncRec();$('#listen').hidden=!listening;if(!listening)$('#interim').textContent='Listening…'}
 function toggleMic(id){if(!dict)return;if(listening&&dictFor===id){dict.stop().catch(()=>{});return}
   dictFor=id;if(listening){markMics();return}
   dict.start().catch(e=>{const c=e&&(e.code||e.message||e);if(String(c).includes('not_granted')){document.body.classList.remove('dict');dict=null;toast('Microphone not allowed here. Use the microphone on your keyboard instead.')}})}
@@ -440,32 +444,34 @@ function appendSeg(t){t=(t||'').trim();if(!t)return;const n=(cur.walk||[]).lengt
   s.text=prev?prev+(/[.!?]$/.test(prev)?' '+cap1(t):' '+t):cap1(t);saveWalk();
   const ta=sh.querySelector(`textarea[data-seg="${s.id}"]`);if(ta&&cur.walk.length===n)ta.value=s.text;else renderWalkList()}
 function setRoom(r){walkRoom=r;cur.lastArea=r;const i=$('#wk-room');if(i)i.value=r;tagCam();toast('Room: '+r)}
-function walkPhrase(raw){let t=(raw||'').trim();if(!t||!cur)return;
-  for(let k=0;k<4;k++){const r=detectRoom(t);if(!r)break;appendSeg(r.before);setRoom(r.room);t=r.after;if(!t)break}
-  appendSeg(t)}
+function walkPhrase(raw){let t=(raw||'').trim();if(!t||!cur)return;const whole=t,before=walkRoom;let roomOnly=false;
+  for(let k=0;k<4;k++){const r=detectRoom(t);if(!r)break;appendSeg(r.before);setRoom(r.room);t=r.after;if(!t){roomOnly=true;break}}
+  appendSeg(t);
+  if(recOn&&autoOn())autoCapture(roomOnly?'General view of '+walkRoom:whole,roomOnly||walkRoom!==before&&!t)}
 function saveWalk(now){clearTimeout(wTimer);if(now){touch();return}wTimer=setTimeout(()=>touch(),600)}
 function walkInput(e){const el=e.target;if(el.id==='wk-room'){walkRoom=el.value.trim();if(walkRoom)cur.lastArea=walkRoom;tagCam();return}
   const id=el.dataset&&el.dataset.seg;if(id){const s=(cur.walk||[]).find(x=>x.id===id);if(s){s.text=el.value;saveWalk()}}}
 function renderWalkList(){const el=$('#wk-list');if(!el)return;const W=cur.walk||[];
-  el.innerHTML=W.length?W.map(s=>`<div class="segc${s.done?' done':''}"><b>${esc(s.area||'No room set')}</b>${s.done?'<span class="tag">Added</span>':''}<textarea data-seg="${s.id}" rows="2" aria-label="Notes for ${esc(s.area||'no room')}">${esc(s.text)}</textarea>${s.photos.length?`<span class="refs">${esc(refs(s.photos.map(num)))}</span>`:''}<div class="row"><button class="ghost" data-a="wkdel" data-id="${s.id}">Remove</button></div></div>`).join(''):'<p class="hint">Nothing recorded yet.</p>';
+  el.innerHTML=W.length?W.map(s=>`<div class="segc${s.done?' done':''}"><b>${esc(s.area||'No room set')}</b>${s.done?'<span class="tag">Added</span>':''}<textarea data-seg="${s.id}" rows="2" aria-label="Notes for ${esc(s.area||'no room')}">${esc(s.text)}</textarea>${s.photos.length?`<span class="refs">${esc(refs(s.photos.map(num)))}</span><span class="mini2">${s.photos.map(id=>photos.find(p=>p.id===id)).filter(Boolean).slice(-8).map(p=>`<img src="${thumb(p)}" alt="Photograph ${num(p.id)}">`).join('')}</span>`:''}<div class="row"><button class="ghost" data-a="wkdel" data-id="${s.id}">Remove</button></div></div>`).join(''):'<p class="hint">Nothing recorded yet.</p>';
   syncWalkUI()}
-function syncWalkUI(){if(shKind!=='walk')return;const l=$('#wk-listen');if(l)l.hidden=!dict;const a=$('#wk-ai');if(a)a.hidden=!sampleFn;
+function syncWalkUI(){if(shKind!=='walk')return;const a=$('#wk-ai');syncRec();
   const n=(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length)).length,p=$('#wk-plain');if(p)p.disabled=!n;if(a)a.disabled=!n;
-  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Start listening, then say the room as you enter it, for example "this is bedroom two", and describe what you see. Photos are filed under the current room.':(dictKnown?'Voice listening needs Chrome on Android. Here, type or tap the microphone on your keyboard, and start with the room, for example "This is bedroom two".':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
+  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Record, point the camera at what you are describing and talk, for example "this is bedroom two, diagonal crack above the door, about 2 mm wide". The app takes the sharpest frame for each thing you describe and files it under the room you named.'+(claudeKey()?'':'  To have Claude check the photos and write the notes, add your Claude API key in Settings.'):(dictKnown?'Voice listening needs Chrome on Android. Here, type or tap the microphone on your keyboard, and start with the room, for example "This is bedroom two".':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
 function tagCam(){const t=$('#wk-tag');if(t)t.textContent=(walkRoom||'No room set')+'  ·  next is Photograph '+(photos.length+1)}
 async function lockScreen(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){wakeLock=null}}
 function relLock(){try{wakeLock?.release()}catch(e){}wakeLock=null}
 function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.lastArea||'';props=null;
   sheet(`<div class="sh-h"><button class="ghost" data-a="wkclose">Done</button><b>Walk and talk</b><span style="width:60px"></span></div>
   <div class="sh-b">
-  <div class="cam" id="wk-cam"><video id="wk-vid" playsinline muted hidden></video><span class="camtag" id="wk-tag"></span><button class="pri" data-a="camon" id="wk-camon">${ICON.cam}Start camera</button><button class="shut" data-a="shoot" id="wk-shoot" hidden aria-label="Take photo"></button></div>
-  <div class="row"><button class="pri" data-a="wklisten" id="wk-listen"${dict?'':' hidden'}>${ICON.mic}Start listening</button><button data-a="cam">${ICON.cam}Phone camera</button></div>
+  <div class="cam" id="wk-cam"><video id="wk-vid" playsinline muted hidden></video><span class="camtag" id="wk-tag"></span><span class="rec" id="wk-rec" hidden>REC</span><button class="pri" data-a="camon" id="wk-camon">${ICON.cam}Start camera</button><button class="shut" data-a="shoot" id="wk-shoot" hidden aria-label="Take photo"></button></div>
+  <div class="row"><button class="pri" data-a="wkrec" id="wk-recb">${ICON.mic}Record video and talk</button><button data-a="cam">${ICON.cam}Phone camera</button></div>
+  <label class="rv"><input type="checkbox" id="wk-auto" checked> Take photos from the video automatically as I describe things</label>
   <label for="wk-room">Current room or elevation</label><input id="wk-room" class="big" list="areas" autocomplete="off" value="${esc(walkRoom)}" placeholder="e.g. Bedroom 2">
   <p class="hint" id="wk-help"></p>
   <label for="wk-say">Type, or use your keyboard microphone</label><textarea id="wk-say" rows="2" placeholder="e.g. This is the kitchen. Hairline crack above the window, about 400 mm long."></textarea>
   <div class="row"><button data-a="wksend">Add to notes</button></div>
   <h3>Voice notes</h3><div id="wk-list"></div>
-  <div class="row"><button class="pri" data-a="wkai" id="wk-ai" hidden>Write observations with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
+  <div class="row"><button class="pri" data-a="wkai" id="wk-ai">Check photos and write notes with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
   <p class="hint" id="wk-msg"></p><div id="wk-rev"></div></div>`,'walk',cur.id);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('#wk-cam').hidden=true;
   renderWalkList();tagCam();lockScreen()}
@@ -478,6 +484,41 @@ async function shoot(){const v=$('#wk-vid');if(!stream||!v||!v.videoWidth||shoot
   try{const d={src:v,w:v.videoWidth,h:v.videoHeight};const full=await jpeg(d,2048,.88),th=await jpeg(d,420,.72);v.classList.remove('flash');void v.offsetWidth;v.classList.add('flash');
     const p=await savePhoto(full,th,Date.now());await touch();render();toast(`Photograph ${num(p.id)} saved${walkRoom?' to '+walkRoom:''}`)}
   catch(e){toast('Could not save that photo. The phone may be low on storage.')}finally{shooting=false}}
+/* video recording with automatic frame capture */
+let recOn=false,sampler=null,frames=[],phraseStart=0,lastAuto=0,lastFrameT=0,usedFrames=new Set();
+const autoOn=()=>{const c=$('#wk-auto');return c?c.checked:true};
+function sharpness(px,w,h){let n=0,sum=0,sq=0,lum=0;const g=new Float32Array(w*h);
+  for(let i=0,j=0;i<g.length;i++,j+=4){g[i]=.299*px[j]+.587*px[j+1]+.114*px[j+2];lum+=g[i]}
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];sum+=l;sq+=l*l;n++}
+  const v=n?sq/n-(sum/n)**2:0,m=lum/g.length,expo=m<35||m>225?.3:1;return v*expo}
+const scoreCv=document.createElement('canvas');scoreCv.width=128;scoreCv.height=96;
+async function sample(){const v=$('#wk-vid');if(!recOn||!v||!v.videoWidth||document.hidden)return;
+  const W=Math.min(1600,v.videoWidth),H=Math.round(W*v.videoHeight/v.videoWidth);
+  let bmp;try{bmp=await createImageBitmap(v,{resizeWidth:W,resizeHeight:H,resizeQuality:'high'})}catch(e){return}
+  let score=0;try{const g=scoreCv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,128,96);score=sharpness(g.getImageData(0,0,128,96).data,128,96)}catch(e){}
+  frames.push({t:Date.now(),bmp,score,w:W,h:H});
+  while(frames.length>10){const f=frames.shift();if(!usedFrames.has(f))f.bmp.close&&f.bmp.close()}}
+async function autoCapture(said,general){const now=Date.now(),words=said.split(/\s+/).filter(Boolean).length,ps=phraseStart;phraseStart=0;
+  if(!general&&words<3)return;if(now-lastAuto<1500&&!general)return;
+  const from=Math.max((ps||now)-500,lastFrameT+1),win=frames.filter(f=>f.t>=from&&!usedFrames.has(f)),pool=win.length?win:frames.filter(f=>!usedFrames.has(f)).slice(-3);
+  if(!pool.length)return;
+  const best=pool.reduce((a,b)=>b.score>a.score?b:a);usedFrames.add(best);lastAuto=now;lastFrameT=best.t;
+  try{const d={src:best.bmp,w:best.w,h:best.h};const full=await jpeg(d,2048,.88),th=await jpeg(d,420,.72);
+    const p=await savePhoto(full,th,best.t);p.auto=true;p.said=said.slice(0,300);p.caption=stop(cap1(said.slice(0,160)));await S.put('photos',p);
+    const v=$('#wk-vid');if(v){v.classList.remove('flash');void v.offsetWidth;v.classList.add('flash')}
+    await touch();render();renderWalkList();toast(`Photograph ${num(p.id)} captured`)}
+  catch(e){toast('Could not save a photo. The phone may be low on storage.')}
+  finally{usedFrames.delete(best);best.bmp.close&&best.bmp.close();frames=frames.filter(f=>f!==best)}}
+function syncRec(){const b=$('#wk-recb'),r=$('#wk-rec');if(b){b.classList.toggle('on-air',recOn);b.innerHTML=recOn?ICON.mic+'Stop recording':ICON.mic+'Record video and talk';b.hidden=!dict&&!recOn}if(r)r.hidden=!recOn}
+async function toggleRec(){if(recOn){stopRec();return}
+  if(!dict){toast('Recording with voice needs Chrome on Android.');return}
+  dictFor='__walk';const started=listening?Promise.resolve():dict.start();recOn=true;syncRec();
+  started.catch(()=>{});
+  if(!stream)await camOn();
+  if(!stream){stopRec();return}
+  frames=[];clearInterval(sampler);sampler=setInterval(sample,500);toast('Recording. Describe what you see.')}
+function stopRec(){recOn=false;clearInterval(sampler);sampler=null;frames.forEach(f=>{if(!usedFrames.has(f))f.bmp.close&&f.bmp.close()});frames=[];
+  if(listening&&dictFor==='__walk')dict.stop().catch(()=>{});syncRec()}
 function pending(){return(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length))}
 async function plainConvert(){const segs=pending();if(!segs.length){toast('No new notes to add');return}
   let n=0;for(const s of segs){if(!s.text.trim()&&!s.photos.length)continue;const o={...blankObs(),kind:'note',area:s.area||'',text:stop(s.text)||'Photographed.',photos:[...s.photos],id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1,custom:false};await S.put('obs',o);obs.push(o);s.done=true;n++}
@@ -492,33 +533,59 @@ Rules:
 - One observation per distinct item.  Leave out filler, room announcements and words addressed to the app.
 - Keep the room given for the segment unless he clearly named a different room in what he said.
 - For cracks set kind "crack" and also fill element (e.g. "plasterboard wall lining"), position, orientation (one of vertical, horizontal, diagonal, stepped, curved, irregular, or ""), width_mm, length_mm and offset_mm as plain numbers in mm written as strings, or "" if not said.  Convert metres to mm.  For anything else set kind "note" and leave those fields "".
-- photos: the photograph numbers from that segment that show this item.  If unsure, give all of the segment's photos.
+- Some segments include photographs, each shown as an image after a line giving its number and what he was saying when it was taken.  Look at each one.
+- photo_checks: one entry per photograph shown.  matches is true only if the image clearly shows the thing he was describing at that moment (for a room announcement, a general view of that room or elevation is a match).  It is false if it is blurred, mostly floor or ceiling by accident, a different element, or does not show the item.  caption is a short factual caption in the past tense style of a report photograph log, for example "View of the diagonal crack above the door head.", describing only what is visible and consistent with what he said.
+- photos (in each observation): only the photograph numbers whose matches is true and that show this item.  Use [] if none.
 
-Return {"observations": [...]}, one object per observation, in walking order, for example:
-{"observations":[{"area":"Bedroom 2","kind":"crack","element":"plasterboard wall lining","position":"above the door head","orientation":"diagonal","width_mm":"1.5","length_mm":"600","offset_mm":"","text":"A diagonal crack was observed in the plasterboard wall lining above the door head.  The crack measured up to 1.5 mm wide and approximately 600 mm long.","photos":[3]}]}
+Return {"photo_checks": [...], "observations": [...]}, observations one object per observation, in walking order, for example:
+{"photo_checks":[{"photo":3,"matches":true,"caption":"View of the diagonal crack above the door head."}],"observations":[{"area":"Bedroom 2","kind":"crack","element":"plasterboard wall lining","position":"above the door head","orientation":"diagonal","width_mm":"1.5","length_mm":"600","offset_mm":"","text":"A diagonal crack was observed in the plasterboard wall lining above the door head.  The crack measured up to 1.5 mm wide and approximately 600 mm long.","photos":[3]}]}
 
 Segments:
 `;
 const str=x=>typeof x==='string'?x.trim():typeof x==='number'?String(x):'';
 const mm=x=>{const m=str(x).match(/\d+(?:\.\d+)?/);return m?m[0]:''};
-async function aiConvert(btn){if(!sampleFn)return;const segs=pending();if(!segs.length){toast('No new notes to convert');return}
-  const data=segs.map(s=>({room:s.area||'Not stated',said:s.text.trim()||'(photos only)',photos:s.photos.map(num).filter(n=>n>0)}));
-  const msg=$('#wk-msg');btn.disabled=true;msg.textContent='Claude is writing the observations. This can take up to a minute.';$('#wk-rev').innerHTML='';
-  try{const arr=await sampleFn.json(PROMPT+JSON.stringify(data,null,1),{modelTier:'default',cache:false});
-    props=(Array.isArray(arr)?arr:[]).slice(0,60).map(p=>{p=p||{};const kind=p.kind==='crack'?'crack':'note',o=str(p.orientation).toLowerCase();
+const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
+async function imgFor(p){const r=await S.get('full',p.id).catch(()=>null);const src=r&&r.blob||p.thumb;const d=await decode(src);const b=await jpeg(d,1024,.8);d.done();return blobB64(b)}
+async function buildBatches(segs){const out=[];let cur1=null;
+  for(const s of segs){const ph=s.photos.map(id=>photos.find(p=>p.id===id)).filter(Boolean);
+    if(!cur1||cur1.n+ph.length>30){cur1={segs:[],n:0};out.push(cur1)}cur1.segs.push(s);cur1.n+=ph.length}
+  return out}
+async function batchContent(segs){const c=[{type:'text',text:PROMPT}];
+  for(const s of segs){const ph=s.photos.map(id=>photos.find(p=>p.id===id)).filter(Boolean);
+    c.push({type:'text',text:`\nSegment. Room: ${s.area||'Not stated'}.  What he said: ${s.text.trim()||'(photos only)'}`});
+    for(const p of ph){c.push({type:'text',text:`Photograph ${num(p.id)}, taken while he was saying: "${(p.said||p.caption||'').slice(0,300)}"`});
+      try{c.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await imgFor(p)}})}catch(e){}}}
+  return c}
+let photoChecks=null;
+async function aiConvert(btn){const segs=pending();if(!segs.length){toast('No new notes to convert');return}
+  const msg=$('#wk-msg');btn.disabled=true;$('#wk-rev').innerHTML='';
+  const nph=segs.reduce((a,s)=>a+s.photos.length,0);
+  msg.textContent=nph?`Claude is checking ${nph} photo${nph>1?'s':''} and writing the observations. This can take a minute or two.`:'Claude is writing the observations. This can take up to a minute.';
+  try{const all=[],checks=new Map();
+    for(const b of await buildBatches(segs)){const res=await claudeJSON(await batchContent(b.segs));
+      (res&&Array.isArray(res.observations)?res.observations:[]).forEach(o=>all.push(o));
+      (res&&Array.isArray(res.photo_checks)?res.photo_checks:[]).forEach(c=>{const n=Number(c&&c.photo);if(Number.isInteger(n)&&n>0&&n<=photos.length)checks.set(photos[n-1].id,{ok:c.matches!==false,cap:str(c.caption)})})}
+    const segPh=new Set(segs.flatMap(s=>s.photos));
+    photoChecks=[...segPh].map(id=>({id,...(checks.get(id)||{ok:true,cap:''})})).filter(c=>photos.some(p=>p.id===c.id));
+    props=all.slice(0,80).map(p=>{p=p||{};const kind=p.kind==='crack'?'crack':'note',o=str(p.orientation).toLowerCase();
       return{kind,area:str(p.area),el:str(p.element),pos:str(p.position),orient:ORIENT.includes(o)?o:'',w:mm(p.width_mm),l:mm(p.length_mm),off:mm(p.offset_mm),text:str(p.text),
-        photos:(Array.isArray(p.photos)?p.photos:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=photos.length).map(n=>photos[n-1].id)}}).filter(o=>o.text);
+        photos:(Array.isArray(p.photos)?p.photos:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=photos.length).map(n=>photos[n-1].id).filter(id=>segPh.has(id))}}).filter(o=>o.text);
     propSegs=segs.map(s=>s.id);
-    if(!props.length){msg.textContent='Claude did not find any observations in these notes. You can add them as plain notes instead.';return}
-    msg.textContent='';
-    $('#wk-rev').innerHTML=`<h3>Proposed observations</h3><p class="hint">Check each one against what you saw.  Untick any you don't want, then add them.  You can edit them afterwards.</p>${props.map((o,i)=>`<label class="rv segc"><input type="checkbox" data-rv="${i}" checked><span><b>${esc(o.area||'General')}</b><br>${esc(tidy(o.text))}${o.photos.length?`<span class="refs">${esc(refs(o.photos.map(num)))}</span>`:''}</span></label>`).join('')}<div class="row"><button class="pri" data-a="wkadd">Add ticked observations</button><button data-a="wkdiscard">Discard</button></div>`;
+    if(!props.length&&!photoChecks.length){msg.textContent='Claude did not find any observations in these notes. You can add them as plain notes instead.';return}
+    msg.textContent='';const bad=photoChecks.filter(c=>!c.ok).length;
+    $('#wk-rev').innerHTML=`<h3>Proposed observations</h3><p class="hint">Check each one against what you saw.  Untick any you don't want.  You can edit them afterwards.</p>${props.map((o,i)=>`<label class="rv segc"><input type="checkbox" data-rv="${i}" checked><span><b>${esc(o.area||'General')}</b><br>${esc(tidy(o.text))}${o.photos.length?`<span class="refs">${esc(refs(o.photos.map(num)))}</span>`:''}</span></label>`).join('')}
+    ${photoChecks.length?`<h3>Photos</h3><p class="hint">${bad?`Claude thinks ${bad} photo${bad>1?'s don\u2019t':' doesn\u2019t'} show what you were describing, so ${bad>1?'they are':'it is'} unticked.  `:''}Ticked photos are kept with Claude's caption.  Unticked photos will be deleted.</p><div class="pchk">${photoChecks.map((c,i)=>{const p=photos.find(x=>x.id===c.id);return`<label><img src="${thumb(p)}" alt="Photograph ${num(c.id)}"><input type="checkbox" data-pk="${i}"${c.ok?' checked':''} aria-label="Keep photograph ${num(c.id)}"><span><b>Photograph ${num(c.id)}</b>${c.ok?'':'<br><i class="bad">Doesn\u2019t match</i>'}<br>${esc(c.cap||p.caption||'')}</span></label>`}).join('')}</div>`:''}
+    <div class="row"><button class="pri" data-a="wkadd">Add ticked items</button><button data-a="wkdiscard">Discard</button></div>`;
     $('#wk-rev').scrollIntoView({block:'start'});
   }catch(e){const c=e&&e.code;msg.textContent=c==='auth'?'Claude did not accept your API key. Check it in Settings, or add them as plain notes.':c==='rate_limited'?'Claude is busy or your API limit is reached. Try again shortly, or add them as plain notes.':c==='net'?'No connection to Claude. Try again when you have signal, or add them as plain notes. Your notes are saved.':c==='credit'?'Your Claude API account needs credit. Top it up, or add them as plain notes.':c==='refused'?'Claude declined these notes. Add them as plain notes instead.':'That did not work. Try again, or add them as plain notes.'}
   finally{btn.disabled=false;syncWalkUI()}}
 async function addProposals(){if(!props)return;const keep=props.filter((o,i)=>sh.querySelector(`[data-rv="${i}"]`)?.checked);
+  const drop=new Set();(photoChecks||[]).forEach((c,i)=>{const p=photos.find(x=>x.id===c.id);if(!p)return;if(sh.querySelector(`[data-pk="${i}"]`)?.checked){if(c.cap){p.caption=c.cap;S.put('photos',p)}}else drop.add(c.id)});
+  for(const id of drop){await S.del('photos',id);await S.del('full',id);const i=photos.findIndex(p=>p.id===id);if(i>=0)photos.splice(i,1)}
+  (cur.walk||[]).forEach(s=>{s.photos=s.photos.filter(id=>!drop.has(id))});keep.forEach(o=>{o.photos=o.photos.filter(id=>!drop.has(id))});photoChecks=null;
   for(const p of keep){const o={...blankObs(),...p,id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1};o.custom=o.kind==='crack'?o.text.trim()!==crackSentence(o).trim():false;await S.put('obs',o);obs.push(o)}
   (cur.walk||[]).forEach(s=>{if(propSegs.includes(s.id))s.done=true});props=null;obs.sort(byOrd);await touch();closeSheet();tab='obs';render();
-  toast(keep.length?`${keep.length} observation${keep.length>1?'s':''} added`:'Nothing added')}
+  toast(`${keep.length} observation${keep.length===1?'':'s'} added${drop.size?`, ${drop.size} photo${drop.size>1?'s':''} removed`:''}`)}
 
 /* ---------- standalone: speech, address, settings, Claude ---------- */
 let installEvt=null,inGeo=null,sugs=[],sugTimer=null,sugCtl=null;
@@ -568,15 +635,15 @@ function openSettings(){const k=claudeKey();
   <h3>Storage</h3><p class="hint">Inspections and photos are saved in this browser on this phone only. ${esc(usage)}</p></div>`,'settings',null)}
 function saveKey(){const v=($('#st-key').value||'').trim();if(!/^sk-ant-/.test(v)){toast('That does not look like a Claude API key');return}try{localStorage.setItem(KEYNAME,v)}catch(e){toast('Could not save the key on this phone');return}
   sampleFn={json:claudeJSON};openSettings();toast('Key saved')}
-const OBS_SCHEMA={type:'object',additionalProperties:false,required:['observations'],properties:{observations:{type:'array',items:{type:'object',additionalProperties:false,
+const OBS_SCHEMA={type:'object',additionalProperties:false,required:['photo_checks','observations'],properties:{photo_checks:{type:'array',items:{type:'object',additionalProperties:false,required:['photo','matches','caption'],properties:{photo:{type:'integer'},matches:{type:'boolean'},caption:{type:'string'}}}},observations:{type:'array',items:{type:'object',additionalProperties:false,
   required:['area','kind','element','position','orientation','width_mm','length_mm','offset_mm','text','photos'],
   properties:{area:{type:'string'},kind:{type:'string',enum:['crack','note']},element:{type:'string'},position:{type:'string'},orientation:{type:'string',enum:['vertical','horizontal','diagonal','stepped','curved','irregular','']},
     width_mm:{type:'string'},length_mm:{type:'string'},offset_mm:{type:'string'},text:{type:'string'},photos:{type:'array',items:{type:'integer'}}}}}}};
 let sdkP=null;
 async function claudeJSON(prompt){const key=claudeKey();if(!key)throw{code:'auth'};
-  let Anthropic;try{Anthropic=(await(sdkP=sdkP||import('https://esm.sh/@anthropic-ai/sdk@1.20.0'))).default}catch(e){sdkP=null;throw{code:'net'}}
+  let Anthropic;try{Anthropic=(window.__anthropicSdk||await(sdkP=sdkP||import('https://esm.sh/@anthropic-ai/sdk@1.20.0'))).default}catch(e){sdkP=null;throw{code:'net'}}
   const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
-  const base={model:'claude-opus-5-6',max_tokens:16000,output_config:{effort:'medium',format:{type:'json_schema',schema:OBS_SCHEMA}},messages:[{role:'user',content:prompt}]};
+  const base={model:'claude-opus-5-6',max_tokens:16000,output_config:{effort:'medium',format:{type:'json_schema',schema:OBS_SCHEMA}},messages:[{role:'user',content:prompt}]};if(Array.isArray(prompt))base.max_tokens=24000;
   let r;
   try{try{r=await client.beta.messages.create({...base,betas:['server-side-fallback-2026-07-01'],fallbacks:'default'})}
     catch(e){if(e instanceof Anthropic.BadRequestError)r=await client.messages.create(base);else throw e}}
@@ -588,7 +655,7 @@ async function claudeJSON(prompt){const key=claudeKey();if(!key)throw{code:'auth
   if(r.stop_reason==='refusal')throw{code:'refused'};
   if(r.stop_reason!=='end_turn')throw{code:'error'};
   const t=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
-  try{return JSON.parse(t).observations}catch(e){throw{code:'error'}}}
+  try{return JSON.parse(t)}catch(e){throw{code:'error'}}}
 
 /* ---------- copy and zip ---------- */
 async function copyText(s,label){try{await navigator.clipboard.writeText(s);toast(label+' copied')}catch(e){
@@ -626,12 +693,12 @@ const A={
   zip:saveZip,mic:b=>toggleMic(b.dataset.for),micstop:()=>dict?.stop().catch(()=>{}),
   locate:()=>locate(),pick:b=>pickSug(+b.dataset.i),settings:()=>openSettings(),savekey:()=>saveKey(),delkey:()=>{try{localStorage.removeItem(KEYNAME)}catch(e){}sampleFn=null;openSettings();toast('Claude key removed from this phone')},
   install:async()=>{const ev=installEvt;installEvt=null;if(ev){ev.prompt();try{await ev.userChoice}catch(e){}}render()},
-  walk:()=>openWalk(),wkclose:()=>{closeSheet();render()},camon:()=>camOn(),shoot:()=>shoot(),
+  walk:()=>openWalk(),wkrec:()=>toggleRec(),wkclose:()=>{closeSheet();render()},camon:()=>camOn(),shoot:()=>shoot(),
   wklisten:()=>{if(!dict)return;if(listening&&dictFor==='__walk'){dict.stop().catch(()=>{});return}dictFor='__walk';if(listening){markMics();return}
     dict.start().catch(e=>{if(String(e&&(e.code||e.message||e)).includes('not_granted')){dict=null;document.body.classList.remove('dict');syncWalkUI();toast('Microphone not allowed here. Use the typing box with your keyboard microphone.')}})},
   wksend:()=>{const t=$('#wk-say');if(!t.value.trim())return;walkPhrase(t.value);t.value=''},
   wkdel:b=>{const i=cur.walk.findIndex(x=>x.id===b.dataset.id);if(i<0)return;const s=cur.walk.splice(i,1)[0];saveWalk(true);renderWalkList();toast('Note removed',()=>{cur.walk.splice(i,0,s);saveWalk(true);renderWalkList()})},
-  wkai:b=>aiConvert(b),wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
+  wkai:b=>{if(!claudeKey()){closeSheet();openSettings();toast('Add your Claude API key first');return}aiConvert(b)},wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
   undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
@@ -682,7 +749,7 @@ async function start(data){data=data||{};
   sampleFn=claudeKey()?{json:claudeJSON}:null;
   dictKnown=true;const x=makeDict();
   if(x){dict=x;document.body.classList.add('dict');
-    x.onPartial(({text})=>{$('#interim').textContent=text||'Listening…'});
+    x.onPartial(({text})=>{if(!phraseStart)phraseStart=Date.now();$('#interim').textContent=text||'Listening…'});
     x.onFinal(({text})=>{appendFinal(text);$('#interim').textContent='Listening…'});
     x.onState(({state,reason})=>{listening=state==='listening';markMics();if(reason==='not_granted'){toast('Microphone blocked. Allow it for this site in Chrome settings.')}})}
   render();syncWalkUI();

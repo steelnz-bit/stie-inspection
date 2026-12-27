@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site inspection</title>
+<meta name="theme-color" content="#15181b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e6e4de,#121416);--panel:light-dark(#fbfaf7,#1d2023);--ink:light-dark(#15181b,#eceae5);--muted:light-dark(#575c62,#a6aaae);--line:light-dark(#cdc9c0,#34383c);--hv:#ffd21f;--hvd:#d9b100;--mark:light-dark(#b93d0b,#ff8a4c);--bar:#15181b;--barink:#f3f1ec;--danger:light-dark(#b42318,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden}
+svg{flex:none}
+header{background:var(--bar);color:var(--barink);display:flex;align-items:center;gap:6px;padding:8px 10px;position:sticky;top:0;z-index:5;min-height:60px}
+header h1{font-size:20px;line-height:1.15;margin:0;font-weight:800;flex:1;overflow:hidden}
+header h1 span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 small{display:block;font-weight:400;font-size:13px;color:#b7babd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--hv);display:grid;place-items:center;margin-right:4px}
+button{font:inherit;font-weight:600;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button.pri{background:var(--hv);color:#15181b;border-color:var(--hvd)}
+button.ghost{background:transparent;border-color:transparent;color:inherit}
+button.danger{color:var(--danger)}
+button.ic{width:44px;padding:0;background:transparent;border-color:transparent;color:inherit}
+button.wide{width:100%}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+textarea{min-height:100px;resize:vertical;line-height:1.45}
+label,.lbl{display:block;font-weight:600;font-size:14px;margin:16px 0 6px;color:var(--muted)}
+main{max-width:780px;margin:0 auto;padding:16px 16px 130px}
+h2{font-size:26px;line-height:1.1;margin:8px 0 14px;font-weight:800}
+h3{font-size:17px;margin:22px 0 8px;font-weight:800}
+p{margin:8px 0}
+.hint{font-size:14px;color:var(--muted)}
+.banner{background:var(--danger);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:600;background:var(--hv);color:#15181b;border-radius:6px;padding:0 8px;margin-left:8px;vertical-align:2px}
+.list{list-style:none;margin:14px 0;padding:0;display:grid;gap:10px}
+.card{width:100%;display:block;text-align:left;padding:14px 16px;border-radius:12px;font-weight:400}
+.card b{font-size:18px;font-weight:800}
+.meta{display:block;color:var(--muted);font-size:14px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:28px 18px;text-align:center;color:var(--muted)}
+.tabs{display:flex;background:var(--bar);position:sticky;top:60px;z-index:4;padding:0 6px}
+.tabs button{flex:1;font-size:15px;line-height:1.15;background:transparent;border:0;border-radius:0;color:#b7babd;border-bottom:4px solid transparent;min-height:48px;padding:6px 4px}
+.tabs button[aria-selected=true]{color:var(--barink);border-bottom-color:var(--hv)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{display:block;padding:0;overflow:hidden;text-align:left;position:relative;font-weight:400;border-radius:12px}
+.pc img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}
+.no{position:absolute;top:6px;left:6px;background:var(--hv);color:#15181b;font-weight:800;border-radius:7px;min-width:30px;height:28px;display:grid;place-items:center;padding:0 6px;font-size:15px}
+.cap{display:block;padding:8px 10px 10px;font-size:14px;line-height:1.35}
+.cap b{display:block;font-weight:600}
+.cap i{font-style:normal;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ob{width:100%;display:block;text-align:left;font-weight:400;padding:12px 14px;margin:8px 0;border-radius:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chips span{border:1.5px solid var(--mark);color:var(--mark);border-radius:999px;padding:0 10px;font-weight:600;font-size:14px}
+.refs{color:var(--mark);font-weight:600;font-size:14px;display:block;margin-top:4px}
+.mini{display:flex;gap:6px;margin-top:8px;overflow:hidden}
+.mini img{width:56px;height:42px;object-fit:cover;border-radius:6px}
+.act{position:fixed;left:0;right:0;bottom:0;background:var(--bar);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;z-index:6}
+.act button{flex:1;max-width:200px;min-height:58px;padding:4px 6px;font-size:13px;gap:2px;flex-direction:column;line-height:1.1}
+.cam{position:relative;background:#0c0d0e;margin:10px -16px 0;aspect-ratio:4/3;max-height:52vh;display:grid;place-items:center;overflow:hidden}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam video.flash{animation:fl .3s}
+@keyframes fl{from{opacity:.15}}
+.shut{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:78px;height:78px;border-radius:50%;background:#fff;border:7px solid var(--hv);padding:0;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.camtag{position:absolute;top:10px;left:10px;right:10px;color:#fff;font-weight:600;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
+input.big{font-size:20px;font-weight:800}
+.segc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.segc.done{opacity:.55}
+.segc textarea{min-height:64px;margin-top:6px}
+.segc .row{margin-top:6px}
+.segc .row button{flex:0 0 auto;min-height:40px}
+label.rv{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-weight:400;font-size:16px;margin:8px 0;cursor:pointer}
+label.rv input{width:24px;height:24px;min-height:0;flex:none;margin-top:2px;accent-color:var(--mark)}
+.on-air{background:var(--mark)!important;color:#fff!important;border-color:var(--mark)!important}
+@media (prefers-reduced-motion:reduce){.cam video.flash{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row button{flex:1 1 140px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font:15px/1.5 Overpass,system-ui,sans-serif;margin:6px 0 0}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:none;overscroll-behavior:contain}
+.sheet.on{display:block}
+.sh-h{position:sticky;top:0;z-index:2;background:var(--bar);color:var(--barink);display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:60px}
+.sh-h b{flex:1;font-size:18px;font-weight:800;text-align:center}
+.sh-b{max-width:680px;margin:0 auto;padding:6px 16px 120px}
+.ph{margin:10px -16px 0;background:#0c0d0e;display:grid;place-items:center;min-height:200px}
+.ph img{max-width:100%;max-height:62vh;display:block}
+.mf{position:relative}
+.mf textarea{padding-right:58px}
+.mic{position:absolute;right:6px;top:6px;width:46px;padding:0;display:none}
+body.dict .mic{display:inline-flex}
+body.dict .nodict{display:none}
+.mic.on{background:var(--mark);color:#fff;border-color:var(--mark)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:16px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{margin:0;min-height:46px;display:grid;place-items:center;font-size:15px;color:var(--ink);background:var(--panel);cursor:pointer}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+label{outline:3px solid var(--mark);outline-offset:-3px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.three label{margin-top:12px}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}
+.pick button{flex:none;width:96px;padding:0;position:relative;overflow:hidden;border-width:2px;scroll-snap-align:start}
+.pick img{width:100%;height:72px;object-fit:cover;display:block}
+.pick .no{top:4px;left:4px;height:24px;min-width:26px;font-size:13px}
+.pick button[aria-pressed=true]{border-color:var(--mark);box-shadow:0 0 0 2px var(--mark)}
+.pick button[aria-pressed=false] img{opacity:.55}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:88px;z-index:40;background:#2a2e32;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:15px}
+.toast[hidden]{display:none}
+.toast span{padding:6px 0}
+.toast button{background:transparent;color:var(--hv);border-color:transparent}
+.listen{position:fixed;left:12px;right:12px;bottom:88px;z-index:30;background:var(--mark);color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
+.listen[hidden]{display:none}
+.listen span{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.listen button{background:#fff;color:#15181b;border:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#fff;flex:none;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+.dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg div{background:var(--panel);border-radius:14px;padding:18px;max-width:420px;width:100%}
+.foot{font-size:14px;color:var(--muted);margin-top:22px}
+.sug button{display:block;width:100%;text-align:left;font-weight:400;margin-top:6px}
+.maplink{display:inline-block;margin-top:8px;color:var(--mark);font-weight:600}
+</style>
+</head>
+<body>
+<header id="hdr"><span class="logo"></span><h1><span>Site inspections</span></h1></header>
+<main id="main"><p>Loading…</p></main>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="listen" id="listen" hidden><i class="dot"></i><span id="interim">Listening…</span><button data-a="micstop">Stop</button></div>
+<div class="dlg" id="dlg" hidden><div><p id="dlg-msg"></p><div class="row"><button id="dlg-no">Cancel</button><button id="dlg-ok" class="pri">OK</button></div></div></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="gal" accept="image/*" multiple hidden>
+<datalist id="areas"></datalist>
+<datalist id="elems"></datalist>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return d&&m?`${d} ${MON[m-1]} ${y}`:s};
+const byOrd=(a,b)=>a.ord-b.ord;
+const AREAS=['Front elevation','Rear elevation','Left side elevation','Right side elevation','Roof','Roof space','Subfloor','Site and surrounds','Driveway','Entry','Hallway','Lounge','Dining','Kitchen','Family room','Bedroom 1','Bedroom 2','Bedroom 3','Bedroom 4','Bathroom','Ensuite','Toilet','Laundry','Garage','Patio','Deck','Retaining wall','Fence'];
+const ELEMS=['plasterboard wall lining','plasterboard ceiling lining','cornice','internal masonry wall','external brickwork','mortar joints of the external brickwork','render','concrete floor slab','floor tiles','wall tiles','skirting','window sill','concrete driveway','concrete path','retaining wall','masonry fence','strip footing'];
+const ORIENT=['vertical','horizontal','diagonal','stepped','curved','irregular'];
+const ICON={
+cam:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+gal:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>',
+note:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>',
+plus:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+back:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
+edit:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>',
+mic:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+pin:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+gear:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+logo:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#15181b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 10 8 8 12 12 15 11 19 14 21"/></svg>'
+};
+const use=n=>{try{return window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+
+/* ---------- storage: IndexedDB on this device, memory if blocked ---------- */
+let idb=null;
+const mem={insp:new Map(),photos:new Map(),full:new Map(),obs:new Map(),meta:new Map()};
+const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+function openDB(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('site-inspection',1)}catch(e){rej(e);return}
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('insp',{keyPath:'id'});d.createObjectStore('photos',{keyPath:'id'}).createIndex('insp','inspId');d.createObjectStore('full',{keyPath:'id'});d.createObjectStore('obs',{keyPath:'id'}).createIndex('insp','inspId');d.createObjectStore('meta')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}
+const os=(st,m)=>idb.transaction(st,m).objectStore(st);
+const S={
+  put:async(st,o,key)=>{if(!idb){mem[st].set(key??o.id,o);return}await rq(key===undefined?os(st,'readwrite').put(o):os(st,'readwrite').put(o,key))},
+  get:async(st,id)=>idb?rq(os(st,'readonly').get(id)):mem[st].get(id),
+  del:async(st,id)=>{if(!idb){mem[st].delete(id);return}await rq(os(st,'readwrite').delete(id))},
+  all:async st=>idb?rq(os(st,'readonly').getAll()):[...mem[st].values()],
+  by:async(st,i)=>idb?rq(os(st,'readonly').index('insp').getAll(i)):[...mem[st].values()].filter(x=>x.inspId===i),
+  count:async(st,i)=>idb?rq(os(st,'readonly').index('insp').count(i)):[...mem[st].values()].filter(x=>x.inspId===i).length
+};
+
+/* ---------- state ---------- */
+let insps=[],cur=null,photos=[],obs=[],tab='photos',dict=null,dictFor=null,listening=false,dl=null,od=null,shKind=null,shRef=null,undoFn=null,tTimer=null,pTimer=null,pDirty=null,usage='';
+const urls=new Map();
+const main=$('#main'),hdr=$('#hdr'),sh=$('#sheet');
+const thumb=p=>{let u=urls.get(p.id);if(!u&&p.thumb){u=URL.createObjectURL(p.thumb);urls.set(p.id,u)}return u||''};
+const num=id=>photos.findIndex(p=>p.id===id)+1;
+const areaOf=x=>(x.area||'').trim()||'General';
+
+/* ---------- images ---------- */
+async function decode(file){
+  try{const b=await createImageBitmap(file);return{src:b,w:b.width,h:b.height,done:()=>b.close&&b.close()}}catch(e){}
+  const u=URL.createObjectURL(file),img=new Image();img.src=u;await img.decode();URL.revokeObjectURL(u);return{src:img,w:img.naturalWidth,h:img.naturalHeight,done:()=>{}};
+}
+function jpeg(d,max,q){const s=Math.min(1,max/Math.max(d.w,d.h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(d.w*s));c.height=Math.max(1,Math.round(d.h*s));c.getContext('2d').drawImage(d.src,0,0,c.width,c.height);return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',q))}
+
+/* ---------- report text ---------- */
+function refs(ns){ns=[...new Set(ns)].filter(n=>n>0).sort((a,b)=>a-b);if(!ns.length)return'';if(ns.length===1)return'Photograph '+ns[0];
+  if(ns.length>2&&ns.every((n,i)=>!i||n===ns[i-1]+1))return`Photographs ${ns[0]} to ${ns.at(-1)}`;return`Photographs ${ns.slice(0,-1).join(', ')} and ${ns.at(-1)}`}
+const refsFor=o=>refs((o.photos||[]).map(num));
+function addRefs(t,r){t=(t||'').trim();if(!r)return t;if(/[.!?]$/.test(t))t=t.slice(0,-1);return`${t} (${r}).`}
+const capF=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const tidy=s=>(s||'').trim().replace(/\s+/g,' ').replace(/([.!?])\s+(?=[A-Z(])/g,'$1  ');
+function stop(s){s=(s||'').trim();if(!s)return'';s=s[0].toUpperCase()+s.slice(1);return/[.!?)]$/.test(s)?s:s+'.'}
+const art=w=>/^[aeiou]/i.test(w)?'An':'A';
+function crackSentence(o){
+  const or=(o.orient||'').trim(),first=or?or+' crack':'crack';
+  let s=`${art(first)} ${first} was observed${o.el.trim()?' in the '+o.el.trim():''}${o.pos.trim()?', '+o.pos.trim():''}.`;
+  const m=[];if(o.w.trim())m.push(`up to ${o.w.trim()} mm wide`);if(o.l.trim())m.push(`approximately ${o.l.trim()} mm long`);
+  if(m.length){s+=`  The crack measured ${m.join(' and ')}`;s+=o.off.trim()?`, with an offset of approximately ${o.off.trim()} mm across the crack.`:'.'}
+  else if(o.off.trim())s+=`  An offset of approximately ${o.off.trim()} mm was measured across the crack.`;
+  if(o.extra.trim())s+='  '+stop(o.extra);
+  return s;
+}
+function groups(){const g=new Map();[...obs].sort(byOrd).forEach(o=>{const a=areaOf(o);if(!g.has(a))g.set(a,[]);g.get(a).push(o)});return g}
+function obsText(){const out=[];groups().forEach((list,a)=>{out.push(a,'');list.forEach(o=>out.push(tidy(stop(addRefs(o.text,refsFor(o)))),''))});return out.join('\n').trim()}
+function logText(){return photos.map((p,i)=>`Photograph ${i+1}: ${[stop(p.area),stop(p.caption)].filter(Boolean).map(tidy).join('  ')||'No caption.'}`).join('\n')}
+function headText(){const c=cur;return['SITE INSPECTION RECORD','','Property: '+(c.addr||''),c.ref&&'Reference: '+c.ref,'Date of inspection: '+fmtDate(c.date),c.by&&'Inspected by: '+c.by,c.wx&&'Weather: '+c.wx].filter(x=>x!==''&&x!=null&&x!==false).join('\n').replace('RECORD\n','RECORD\n\n')}
+const fullText=()=>`${headText()}\n\nOBSERVATIONS\n\n${obsText()||'None recorded.'}\n\nPHOTOGRAPH LOG\n\n${logText()||'No photographs.'}\n`;
+
+/* ---------- rendering ---------- */
+function setAreas(){const used=new Set([...photos,...obs].map(x=>(x.area||'').trim()).filter(Boolean));$('#areas').innerHTML=[...used,...AREAS.filter(a=>!used.has(a))].map(a=>`<option value="${esc(a)}">`).join('')}
+function banner(){return idb?'':'<div class="banner">This browser is not letting the app save to the phone. Anything you record will be lost when the page closes, so copy or save the report before you leave.</div>'}
+function render(){if(cur)renderInsp();else renderHome()}
+function renderHome(){
+  homeTabsOff();
+  hdr.innerHTML=`<span class="logo">${ICON.logo}</span><h1><span>Site inspections</span></h1><button class="ic" data-a="settings" aria-label="Settings">${ICON.gear}</button>`;
+  main.innerHTML=`${banner()}${installEvt?`<button class="wide" data-a="install" style="margin-bottom:10px">Install as an app on this phone</button>`:''}<button class="pri wide" data-a="new">${ICON.plus}New inspection</button>
+  ${insps.length?`<ul class="list">${insps.map(i=>`<li><button class="card" data-a="open" data-id="${i.id}"><b>${esc(i.addr||'Untitled inspection')}</b>${i.sample?'<span class="tag">Example</span>':''}<span class="meta">${esc([i.ref,fmtDate(i.date)].filter(Boolean).join('  ·  '))}</span><span class="meta">${i.np} photo${i.np===1?'':'s'}  ·  ${i.no} observation${i.no===1?'':'s'}</span></button></li>`).join('')}</ul>`:'<div class="empty" style="margin-top:14px">No inspections yet. Start one when you arrive on site.</div>'}
+  <p class="foot">Inspections are saved on this phone only, in this browser. Save each one as a zip once the report is written, and before clearing browser data.${usage?'  '+esc(usage):''}</p>`;
+}
+function renderInsp(){
+  const c=cur;
+  hdr.innerHTML=`<button class="ic" data-a="back" aria-label="All inspections">${ICON.back}</button><h1><span>${esc(c.addr||'Untitled inspection')}</span><small>${esc([c.ref,fmtDate(c.date)].filter(Boolean).join('  ·  '))}</small></h1><button class="ic" data-a="editinsp" aria-label="Edit inspection details">${ICON.edit}</button>`;
+  const T=[['photos',`Photos (${photos.length})`],['obs',`Observations (${obs.length})`],['report','Report']];
+  let body='';
+  if(tab==='photos')body=chromeHint()+(photos.length?`<div class="grid">${photos.map((p,i)=>`<button class="pc" data-a="photo" data-id="${p.id}"><img src="${thumb(p)}" alt="Photograph ${i+1}"><span class="no">${i+1}</span><span class="cap"><b>${esc(p.area.trim()||'No area')}</b><i>${esc(p.caption)}</i></span></button>`).join('')}</div>`:'<div class="empty">No photos yet. Tap Photo, or Walk and talk to take photos while you describe each room. Each photo is numbered in the order taken.</div>');
+  else if(tab==='obs'){const g=groups();body=obs.length?[...g].map(([a,list])=>`<h3>${esc(a)}</h3>${list.map(o=>{const ch=o.kind==='crack'?[o.orient,o.w.trim()&&o.w.trim()+' mm wide',o.l.trim()&&o.l.trim()+' mm long',o.off.trim()&&o.off.trim()+' mm offset'].filter(Boolean):[];const ps=(o.photos||[]).map(id=>photos.find(p=>p.id===id)).filter(Boolean);
+    return`<button class="ob" data-a="ob" data-id="${o.id}">${o.kind==='crack'?`<span class="chips"><span>Crack</span>${ch.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:''}${esc(capF(tidy(o.text)))}${ps.length?`<span class="refs">${esc(refsFor(o))}</span><span class="mini">${ps.slice(0,5).map(p=>`<img src="${thumb(p)}" alt="">`).join('')}</span>`:''}</button>`}).join('')}`).join(''):'<div class="empty">No observations yet. Tap Observation to log a crack or anything else you see.</div>'}
+  else body=`<div class="row" style="margin-top:4px"><button class="pri" data-a="copy" data-w="all">Copy everything</button><button data-a="copy" data-w="obs">Copy observations</button><button data-a="copy" data-w="log">Copy photo log</button></div>
+    <div class="row"><button data-a="zip" id="zipb"${dl?'':' hidden'}>Save photos and text as zip</button></div>
+    <p class="hint">Paste into Word with Keep Text Only. Photograph numbers match the photo file names in the zip.</p>
+    <h3>Observations</h3><pre>${esc(obsText()||'None recorded yet.')}</pre><h3>Photograph log</h3><pre>${esc(logText()||'No photographs yet.')}</pre>`;
+  main.innerHTML=`${banner()}${c.sample?'<p class="hint">This is an example inspection with made-up details. Delete it from the edit button when you no longer need it.</p>':''}${body}
+  <nav class="act"><button class="pri" data-a="walk">${ICON.mic}Walk and talk</button><button data-a="cam">${ICON.cam}Photo</button><button data-a="addob">${ICON.note}Observation</button><button data-a="gal">${ICON.gal}Gallery</button></nav>`;
+  const tb=document.createElement('div');tb.className='tabs';tb.setAttribute('role','tablist');tb.innerHTML=T.map(([k,l])=>`<button role="tab" data-a="tab" data-t="${k}" aria-selected="${tab===k}">${l}</button>`).join('');
+  document.querySelector('.tabs')?.remove();hdr.after(tb);
+  setAreas();
+}
+function homeTabsOff(){document.querySelector('.tabs')?.remove()}
+
+/* ---------- loading ---------- */
+async function loadList(){
+  const all=await S.all('insp');
+  for(const i of all){i.np=await S.count('photos',i.id);i.no=await S.count('obs',i.id)}
+  insps=all.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0));
+}
+async function openInsp(id){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();
+  cur=insps.find(i=>i.id===id)||await S.get('insp',id);if(!cur){render();return}
+  photos=(await S.by('photos',id)).sort(byOrd);obs=(await S.by('obs',id)).sort(byOrd);
+  render();scrollTo(0,0);
+}
+async function goHome(){cur=null;photos=[];obs=[];homeTabsOff();await loadList();render();scrollTo(0,0);estimate()}
+async function touch(){if(!cur)return;cur.updated=Date.now();const{np,no,...rest}=cur;await S.put('insp',rest).catch(()=>{})}
+function estimate(){navigator.storage?.estimate?.().then(e=>{if(e&&e.usage){usage=`About ${Math.max(1,Math.round(e.usage/1048576))} MB used on this phone.`;if(!cur)render()}}).catch(()=>{})}
+
+/* ---------- photos ---------- */
+async function addFiles(list,openAfter){
+  const files=[...list].sort((a,b)=>(a.lastModified||0)-(b.lastModified||0));if(!files.length||!cur)return;
+  toast(files.length>1?`Saving ${files.length} photos…`:'Saving photo…');
+  let last=null,fail=0;
+  for(const f of files){try{const d=await decode(f);const full=await jpeg(d,2048,.85),th=await jpeg(d,420,.72);d.done();
+    last=await savePhoto(full,th,f.lastModified||Date.now())}catch(e){fail++;console.log('photo save failed',e)}}
+  await touch();if(shKind==='walk')openAfter=false;else if(tab==='report'||tab==='obs')tab='photos';render();
+  if(fail)toast(`${fail} photo${fail>1?'s':''} could not be saved. The phone may be low on storage.`);
+  else if(last)toast(files.length>1?`Photographs ${num(photos[photos.length-files.length].id)} to ${num(last.id)} saved`:`Photograph ${num(last.id)} saved`);
+  if(openAfter&&last&&files.length===1)openPhoto(last.id);
+}
+async function savePhoto(full,th,t){
+  const inWalk=shKind==='walk';
+  const p={id:uid(),inspId:cur.id,ord:(photos.at(-1)?.ord||0)+1,area:inWalk?walkRoom:(cur.lastArea||''),caption:'',takenAt:t,thumb:th};
+  await S.put('full',{id:p.id,blob:full});await S.put('photos',p);photos.push(p);
+  if(inWalk){currentSeg().photos.push(p.id);saveWalk(true);renderWalkList();tagCam()}
+  return p;
+}
+function openPhoto(id){
+  const p=photos.find(x=>x.id===id);if(!p)return;const n=num(id);
+  sheet(`<div class="sh-h"><span style="width:60px"></span><b>Photograph ${n}</b><button class="pri" data-a="close">Done</button></div>
+  <div class="sh-b"><div class="ph"><img id="ph-img" src="${thumb(p)}" alt="Photograph ${n}"></div>
+  <label for="ph-area">Room or elevation</label><input id="ph-area" list="areas" autocomplete="off" value="${esc(p.area)}" placeholder="e.g. Bedroom 2">
+  <label for="ph-cap">Caption</label><div class="mf"><textarea id="ph-cap" rows="3" placeholder="e.g. View of the cracking above the door head">${esc(p.caption)}</textarea>${micBtn('ph-cap')}</div>
+  <p class="hint nodict">To dictate, tap the microphone on your phone's keyboard.</p>
+  <div class="row"><button class="pri" data-a="next">${ICON.cam}Take next photo</button><button data-a="addob" data-photo="${p.id}">${ICON.note}Observation for this photo</button></div>
+  <div class="row"><button data-a="pmove" data-d="-1">Move earlier</button><button data-a="pmove" data-d="1">Move later</button></div>
+  <div class="row"><button class="danger" data-a="pdel">Delete photo</button></div></div>`,'photo',id);
+  S.get('full',id).then(r=>{const img=$('#ph-img');if(img&&r&&r.blob&&shRef===id){const u=URL.createObjectURL(r.blob);img.onload=()=>URL.revokeObjectURL(u);img.src=u}}).catch(()=>{});
+}
+function photoInput(){const p=photos.find(x=>x.id===shRef);if(!p)return;p.area=$('#ph-area').value;p.caption=$('#ph-cap').value;pDirty=p;clearTimeout(pTimer);pTimer=setTimeout(flushPhoto,400)}
+function flushPhoto(){clearTimeout(pTimer);if(!pDirty)return;const p=pDirty;pDirty=null;if(p.area.trim())cur.lastArea=p.area.trim();S.put('photos',p).then(touch).catch(()=>toast('Could not save that change. The phone may be low on storage.'))}
+async function movePhoto(d){flushPhoto();const id=shRef,i=photos.findIndex(p=>p.id===id),j=i+d;if(j<0||j>=photos.length){toast(d<0?'Already the first photo':'Already the last photo');return}
+  const a=photos[i],b=photos[j],t=a.ord;a.ord=b.ord;b.ord=t;await S.put('photos',a);await S.put('photos',b);photos.sort(byOrd);await touch();render();openPhoto(id);toast(`Now Photograph ${num(id)}`)}
+async function delPhoto(){flushPhoto();const id=shRef,i=photos.findIndex(p=>p.id===id);if(i<0)return;const p=photos[i],full=await S.get('full',id);
+  await S.del('photos',id);await S.del('full',id);photos.splice(i,1);const u=urls.get(id);if(u){URL.revokeObjectURL(u);urls.delete(id)}
+  closeSheet();await touch();render();
+  toast(`Photograph ${i+1} deleted. Later photos moved up one number.`,async()=>{if(full)await S.put('full',full);await S.put('photos',p);photos.push(p);photos.sort(byOrd);await touch();render();toast('Photo restored')})}
+
+/* ---------- observations ---------- */
+function blankObs(photo){return{id:null,kind:'crack',area:cur.lastArea||'',el:'',pos:'',orient:'',w:'',l:'',off:'',extra:'',text:'',custom:false,photos:photo?[photo]:[]}}
+function openObs(id,opt={}){
+  const src=id&&obs.find(x=>x.id===id);
+  od=opt.draft||(src?{...src,photos:[...(src.photos||[])]}:blankObs(opt.photo));
+  if(od.kind==='crack'&&!od.custom&&!od.text)od.text=crackSentence(od);
+  const v=k=>esc(od[k]||'');
+  sheet(`<div class="sh-h"><button class="ghost" data-a="obcancel">Cancel</button><b>${od.id?'Edit observation':'New observation'}</b><button class="pri" data-a="obsave">Save</button></div>
+  <div class="sh-b">
+  <label for="ob-area">Room or elevation</label><input id="ob-area" list="areas" autocomplete="off" value="${v('area')}" placeholder="e.g. Bedroom 2">
+  <div class="seg" role="radiogroup" aria-label="Type"><input type="radio" name="ob-k" id="ob-kc" value="crack"${od.kind==='crack'?' checked':''}><label for="ob-kc">Crack</label><input type="radio" name="ob-k" id="ob-kn" value="note"${od.kind==='note'?' checked':''}><label for="ob-kn">Other observation</label></div>
+  <div id="crk">
+   <label for="ob-el">Element</label><input id="ob-el" list="elems" autocomplete="off" value="${v('el')}" placeholder="e.g. plasterboard wall lining">
+   <label for="ob-pos">Position</label><input id="ob-pos" autocomplete="off" value="${v('pos')}" placeholder="e.g. extending from the top corner of the door frame">
+   <label for="ob-or">Orientation</label><select id="ob-or"><option value="">Not stated</option>${ORIENT.map(o=>`<option${od.orient===o?' selected':''}>${o}</option>`).join('')}</select>
+   <div class="three"><div><label for="ob-w">Max width (mm)</label><input id="ob-w" inputmode="decimal" autocomplete="off" value="${v('w')}" placeholder="1.5"></div><div><label for="ob-l">Length (mm)</label><input id="ob-l" inputmode="decimal" autocomplete="off" value="${v('l')}" placeholder="600"></div><div><label for="ob-off">Offset (mm)</label><input id="ob-off" inputmode="decimal" autocomplete="off" value="${v('off')}" placeholder="optional"></div></div>
+   <label for="ob-ex">Other details</label><div class="mf"><textarea id="ob-ex" rows="2" placeholder="e.g. Similar cracking was observed to the opposite side of the door frame">${v('extra')}</textarea>${micBtn('ob-ex')}</div>
+  </div>
+  <label for="ob-text" id="ob-tl">Wording for the report</label><div class="mf"><textarea id="ob-text" rows="5">${v('text')}</textarea>${micBtn('ob-text')}</div>
+  <p class="hint" id="ob-hint"></p><button data-a="obreset" id="ob-reset" hidden>Use the wording built from the details</button>
+  <p class="hint nodict">To dictate, tap the microphone on your phone's keyboard.</p>
+  <span class="lbl">Photographs</span>${photos.length?`<div class="pick" id="ob-pick">${photos.map((p,i)=>`<button data-a="obpick" data-id="${p.id}" aria-pressed="${od.photos.includes(p.id)}" aria-label="Photograph ${i+1}"><img src="${thumb(p)}" alt=""><span class="no">${i+1}</span></button>`).join('')}</div><p class="hint" id="ob-refs"></p>`:'<p class="hint">No photos yet. Photos you take can be linked here.</p>'}
+  ${od.id?'<div class="row"><button data-a="omove" data-d="-1">Move earlier</button><button data-a="omove" data-d="1">Move later</button></div><div class="row"><button class="danger" data-a="odel">Delete observation</button></div>':''}
+  </div>`,'obs',od.id);
+  const pk=$('#ob-pick');if(pk){const on=pk.querySelector('[aria-pressed=true]');pk.scrollLeft=on?on.offsetLeft-12:pk.scrollWidth}
+  syncObs();
+}
+function syncObs(){if(!od)return;const crack=od.kind==='crack';$('#crk').hidden=!crack;$('#ob-tl').textContent=crack?'Wording for the report':'Observation';
+  $('#ob-text').placeholder=crack?'':'e.g. Water staining was observed on the ceiling lining adjacent to the north-eastern corner of the room.';
+  $('#ob-hint').textContent=crack?(od.custom?'You have edited this wording, so changes to the details above no longer update it.':'Built from the details above as you type. You can edit it.'):'Plain physical observations and measurements only.';
+  $('#ob-reset').hidden=!(crack&&od.custom);const r=$('#ob-refs');if(r)r.textContent=od.photos.length?'Referenced as: '+refs(od.photos.map(num)):'Tap photos to reference them.'}
+function obsInput(e){
+  const k=sh.querySelector('input[name=ob-k]:checked')?.value||'crack',val=id=>$('#'+id)?.value??'';
+  Object.assign(od,{area:val('ob-area'),el:val('ob-el'),pos:val('ob-pos'),orient:val('ob-or'),w:val('ob-w'),l:val('ob-l'),off:val('ob-off'),extra:val('ob-ex')});od.dirty=true;
+  if(k!==od.kind){od.kind=k;if(k==='crack'){if(!od.text.trim()){od.custom=false;od.text=crackSentence(od);$('#ob-text').value=od.text}else od.custom=od.text.trim()!==crackSentence(od).trim()}}
+  else if(e.target.id==='ob-text'){od.text=val('ob-text');if(od.kind==='crack')od.custom=od.text.trim()!==crackSentence(od).trim()}
+  else if(od.kind==='crack'&&!od.custom){od.text=crackSentence(od);$('#ob-text').value=od.text}
+  syncObs();
+}
+async function saveObs(){
+  const o=od;o.text=($('#ob-text').value||'').trim();
+  if(!o.text){toast('Add the observation first');return}
+  if(o.kind==='crack'&&!o.custom&&!(o.el.trim()||o.pos.trim()||o.w.trim()||o.l.trim()||o.orient||o.extra.trim())){toast('Add the crack details first');return}
+  const isNew=!o.id;if(isNew){o.id=uid();o.inspId=cur.id;o.at=Date.now();o.ord=Math.max(0,...obs.map(x=>x.ord))+1}
+  delete o.dirty;if(o.area.trim())cur.lastArea=o.area.trim();
+  try{await S.put('obs',o)}catch(e){toast('Could not save. The phone may be low on storage.');return}
+  const i=obs.findIndex(x=>x.id===o.id);if(i<0)obs.push(o);else obs[i]=o;obs.sort(byOrd);
+  await touch();closeSheet();tab='obs';render();toast(isNew?'Observation added':'Observation updated');
+}
+async function moveObs(d){const o=obs.find(x=>x.id===od.id);if(!o)return;const same=obs.filter(x=>areaOf(x)===areaOf(o)).sort(byOrd),i=same.indexOf(o),j=i+d;
+  if(j<0||j>=same.length){toast(d<0?'Already first in this area':'Already last in this area');return}
+  const b=same[j],t=o.ord;o.ord=b.ord;b.ord=t;od.ord=o.ord;await S.put('obs',o);await S.put('obs',b);obs.sort(byOrd);await touch();render();toast(d<0?'Moved earlier':'Moved later')}
+async function delObs(){const i=obs.findIndex(x=>x.id===od.id);if(i<0)return;const o=obs[i];await S.del('obs',o.id);obs.splice(i,1);closeSheet();await touch();render();
+  toast('Observation deleted',async()=>{await S.put('obs',o);obs.push(o);obs.sort(byOrd);await touch();render();toast('Observation restored')})}
+
+/* ---------- inspections ---------- */
+function openInspSheet(i,draft){const e=draft||i||{};const v=k=>esc(e[k]||'');
+  sheet(`<div class="sh-h"><button class="ghost" data-a="close">Cancel</button><b>${i?'Inspection details':'New inspection'}</b><button class="pri" data-a="saveinsp">Save</button></div>
+  <div class="sh-b"><label for="in-addr">Property address</label><input id="in-addr" autocomplete="off" value="${v('addr')}" placeholder="Start typing, or use your location">
+  <div class="sug" id="in-sug"></div>
+  <div class="row"><button class="pri" data-a="locate" id="in-loc">${ICON.pin}Use my location</button></div>
+  <p class="hint" id="in-locmsg"></p><span id="in-map"></span>
+  <label for="in-ref">Claim or job reference</label><input id="in-ref" autocomplete="off" value="${v('ref')}">
+  <label for="in-date">Date of inspection</label><input id="in-date" type="date" value="${esc(e.date||today())}">
+  <label for="in-by">Inspected by</label><input id="in-by" autocomplete="off" value="${esc(e.by??(i?'':lastBy))}">
+  <label for="in-wx">Weather at the time of inspection</label><input id="in-wx" autocomplete="off" value="${v('wx')}" placeholder="e.g. Fine and dry">
+  ${i?'<div class="row" style="margin-top:28px"><button class="danger" data-a="delinsp">Delete this inspection</button></div>':''}</div>`,'insp',i?i.id:null);
+  inGeo=e.lat!=null?{lat:e.lat,lon:e.lon,acc:e.acc}:null;mapLink();}
+let lastBy='';
+const readInsp=()=>({addr:$('#in-addr').value.trim(),ref:$('#in-ref').value.trim(),date:$('#in-date').value||today(),by:$('#in-by').value.trim(),wx:$('#in-wx').value.trim(),lat:inGeo?inGeo.lat:null,lon:inGeo?inGeo.lon:null,acc:inGeo?inGeo.acc:null});
+async function saveInsp(){const f=readInsp(),editing=shRef;
+  if(f.by){lastBy=f.by;S.put('meta',f.by,'by').catch(()=>{})}
+  if(editing){Object.assign(cur,f);await touch();closeSheet();render();toast('Details saved');return}
+  const n={id:uid(),...f,at:Date.now(),updated:Date.now(),lastArea:''};
+  try{await S.put('insp',n)}catch(e){toast('Could not save. The phone may be low on storage.');return}
+  closeSheet();await loadList();tab='photos';await openInsp(n.id)}
+async function delInsp(){const c=cur;if(!await ask(`Delete the inspection at ${c.addr||'this property'}, with its ${photos.length} photos and ${obs.length} observations? This can't be undone.`,'Delete'))return;
+  for(const p of photos){await S.del('photos',p.id);await S.del('full',p.id)}for(const o of obs)await S.del('obs',o.id);await S.del('insp',c.id);closeSheet();await goHome();toast('Inspection deleted')}
+
+/* ---------- sheet, dialog, toast ---------- */
+function sheet(html,kind,ref){if(listening)dict?.stop().catch(()=>{});sh.innerHTML=html;sh.classList.add('on');document.body.classList.add('lock');shKind=kind;shRef=ref;sh.scrollTop=0}
+function closeSheet(){if(shKind==='photo')flushPhoto();if(shKind==='walk'){saveWalk(true);camOff();relLock()}if(listening)dict?.stop().catch(()=>{});sh.classList.remove('on');sh.innerHTML='';document.body.classList.remove('lock');shKind=null;shRef=null;od=null}
+function ask(msg,ok){return new Promise(res=>{$('#dlg-msg').textContent=msg;$('#dlg-ok').textContent=ok||'OK';const d=$('#dlg');d.hidden=false;$('#dlg-no').focus();
+  const done=v=>{d.hidden=true;$('#dlg-ok').onclick=$('#dlg-no').onclick=null;res(v)};$('#dlg-ok').onclick=()=>done(true);$('#dlg-no').onclick=()=>done(false)})}
+function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button data-a="undo">Undo</button>':''}`;t.hidden=false;undoFn=undo||null;clearTimeout(tTimer);tTimer=setTimeout(()=>{t.hidden=true;undoFn=null},undo?8000:2800)}
+
+/* ---------- dictation ---------- */
+const micBtn=id=>`<button type="button" class="mic" data-a="mic" data-for="${id}" aria-label="Dictate">${ICON.mic}</button>`;
+function markMics(){document.querySelectorAll('.mic').forEach(b=>b.classList.toggle('on',listening&&b.dataset.for===dictFor));const wl=$('#wk-listen');if(wl){const on=listening&&dictFor==='__walk';wl.classList.toggle('on-air',on);wl.innerHTML=ICON.mic+(on?'Pause listening':'Start listening')}$('#listen').hidden=!listening;if(!listening)$('#interim').textContent='Listening…'}
+function toggleMic(id){if(!dict)return;if(listening&&dictFor===id){dict.stop().catch(()=>{});return}
+  dictFor=id;if(listening){markMics();return}
+  dict.start().catch(e=>{const c=e&&(e.code||e.message||e);if(String(c).includes('not_granted')){document.body.classList.remove('dict');dict=null;toast('Microphone not allowed here. Use the microphone on your keyboard instead.')}})}
+function appendFinal(text){if(dictFor==='__walk'){if(shKind==='walk')walkPhrase(text);return}const t=dictFor&&document.getElementById(dictFor),add=(text||'').trim();if(!t||!add)return;
+  let v=t.value.replace(/\s+$/,'');const cap=!v||/[.!?]$/.test(v);t.value=(v?v+' ':'')+(cap?add[0].toUpperCase()+add.slice(1):add);t.dispatchEvent(new Event('input',{bubbles:true}))}
+
+/* ---------- walk and talk ---------- */
+let walkRoom='',stream=null,wakeLock=null,sampleFn=null,dictKnown=false,props=null,propSegs=[],wTimer=null;
+function chromeHint(){return dictKnown&&!dict?'<p class="hint">Voice listening needs Chrome on Android. You can still dictate with the microphone on your keyboard.</p>':''}
+const NUMW={one:1,first:1,two:2,second:2,three:3,third:3,four:4,fourth:4,five:5,fifth:5,six:6,sixth:6,seven:7,eight:8};
+const nw=w=>w?(NUMW[w.toLowerCase()]||(/^\d+$/.test(w)?+w:'')):'';
+const NW='(?:one|two|three|four|five|six|seven|eight|[1-9])';
+const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const ROOMS=[
+ ['(?:master|main) bed ?room','Master bedroom'],
+ ['(first|second|third|fourth|fifth|sixth) bed ?room',m=>'Bedroom '+nw(m[1])],
+ ['bed ?room(?: (?:number|no\\.?) ?)?(?: ?('+NW+'))?',m=>m[1]?'Bedroom '+nw(m[1]):'Bedroom'],
+ ['(?:main )?bath ?room(?: ?('+NW+'))?',m=>m[1]?'Bathroom '+nw(m[1]):'Bathroom'],
+ ['en ?suite','Ensuite'],['kitchen','Kitchen'],['laundry','Laundry'],['pantry','Pantry'],
+ ['(?:lounge|living)(?: room| area)?','Lounge'],['dining(?: room| area)?','Dining'],['family(?: room| area)?','Family room'],['rumpus(?: room)?','Rumpus room'],
+ ['(?:study|office)','Study'],['(?:hall ?way|hall|corridor)','Hallway'],['(?:entry|entrance|foyer)','Entry'],['(?:toilet|w\\.? ?c\\.?|powder room)','Toilet'],
+ ['garage','Garage'],['carport','Carport'],['(?:walk[- ]in )?(?:robe|wardrobe)','Walk-in robe'],['stair(?:case|s|well)?','Stairs'],['media room|theatre(?: room)?','Media room'],
+ ['(?:roof (?:space|void|cavity)|ceiling (?:space|void)|attic)','Roof space'],['roof','Roof'],['(?:sub ?floor|under ?floor|underneath the house|under the house)','Subfloor'],
+ ['(front|rear|back|left(?: hand)?(?: side)?|right(?: hand)?(?: side)?|north(?:[- ]?(?:east|west))?(?:ern)?|south(?:[- ]?(?:east|west))?(?:ern)?|east(?:ern)?|west(?:ern)?)(?: side)? elevation',m=>{let w=m[1].toLowerCase().replace(/ hand/,'').replace(/ side/,'');w=w==='back'?'rear':w;return cap1(/^(left|right)$/.test(w)?w+' side':w)+' elevation'}],
+ ['front of the (?:house|building|dwelling|property)','Front elevation'],['(?:back|rear) of the (?:house|building|dwelling|property)','Rear elevation'],
+ ['(?:front yard|front garden)','Front yard'],['(?:back ?yard|rear yard|back garden)','Rear yard'],['driveway','Driveway'],['patio','Patio'],['deck','Deck'],['(?:verandah?|porch)','Verandah'],
+ ['retaining wall','Retaining wall'],['(?:boundary )?fence','Fence'],['(?:swimming )?pool','Pool'],['(?:site|outside|external areas?)','Site and surrounds']
+].map(([r,f])=>[new RegExp('^(?:the\\s+|a\\s+|an\\s+)?(?:'+r+')(?![a-z])','i'),f]);
+function matchRoom(s){for(const[re,f]of ROOMS){const m=s.match(re);if(m)return{room:typeof f==='function'?f(m):f,len:m[0].length}}return null}
+const TRIG=/(?:^|[\s.,;:!?])(?:(?:ok(?:ay)?|right|so|now|and)[,\s]+)*(?:this is(?: now)?|here is|we(?:'re| are)(?: now)?(?: in| at| on)|i(?:'m| am)(?: now)?(?: in| at| on)|now (?:in|at|on)|(?:moving|going|heading|walking|stepping|coming)(?: back)? ?(?:in)?to|(?:entering|inside)|next (?:room|area|is)(?: is)?|(?:room|area|location) is|now the|let'?s (?:do|look at|check|go to)|start(?:ing)? (?:with|in|at|on))\s+/gi;
+function detectRoom(t){
+  const whole=matchRoom(t.replace(/^[\s,.]+/,'').replace(/^(?:ok(?:ay)?|right|so|now)[,\s]+/i,''));
+  if(whole&&!t.replace(/^[\s,.]+/,'').replace(/^(?:ok(?:ay)?|right|so|now)[,\s]+/i,'').slice(whole.len).replace(/[\s.,!?]/g,''))return{before:'',room:whole.room,after:''};
+  TRIG.lastIndex=0;let m;
+  while((m=TRIG.exec(t))){const rest=t.slice(m.index+m[0].length),r=matchRoom(rest);if(r)return{before:t.slice(0,m.index).trim(),room:r.room,after:rest.slice(r.len).replace(/^[\s,.;:!?-]+/,'').replace(/^(?:and|so|then)\s+/i,'').trim()}}
+  return null;
+}
+function currentSeg(){cur.walk=cur.walk||[];let s=cur.walk.at(-1);if(!s||s.done||(s.area||'')!==(walkRoom||'')){s={id:uid(),area:walkRoom||'',text:'',photos:[],at:Date.now()};cur.walk.push(s)}return s}
+function appendSeg(t){t=(t||'').trim();if(!t)return;const n=(cur.walk||[]).length,s=currentSeg(),prev=s.text.replace(/\s+$/,'');
+  s.text=prev?prev+(/[.!?]$/.test(prev)?' '+cap1(t):' '+t):cap1(t);saveWalk();
+  const ta=sh.querySelector(`textarea[data-seg="${s.id}"]`);if(ta&&cur.walk.length===n)ta.value=s.text;else renderWalkList()}
+function setRoom(r){walkRoom=r;cur.lastArea=r;const i=$('#wk-room');if(i)i.value=r;tagCam();toast('Room: '+r)}
+function walkPhrase(raw){let t=(raw||'').trim();if(!t||!cur)return;
+  for(let k=0;k<4;k++){const r=detectRoom(t);if(!r)break;appendSeg(r.before);setRoom(r.room);t=r.after;if(!t)break}
+  appendSeg(t)}
+function saveWalk(now){clearTimeout(wTimer);if(now){touch();return}wTimer=setTimeout(()=>touch(),600)}
+function walkInput(e){const el=e.target;if(el.id==='wk-room'){walkRoom=el.value.trim();if(walkRoom)cur.lastArea=walkRoom;tagCam();return}
+  const id=el.dataset&&el.dataset.seg;if(id){const s=(cur.walk||[]).find(x=>x.id===id);if(s){s.text=el.value;saveWalk()}}}
+function renderWalkList(){const el=$('#wk-list');if(!el)return;const W=cur.walk||[];
+  el.innerHTML=W.length?W.map(s=>`<div class="segc${s.done?' done':''}"><b>${esc(s.area||'No room set')}</b>${s.done?'<span class="tag">Added</span>':''}<textarea data-seg="${s.id}" rows="2" aria-label="Notes for ${esc(s.area||'no room')}">${esc(s.text)}</textarea>${s.photos.length?`<span class="refs">${esc(refs(s.photos.map(num)))}</span>`:''}<div class="row"><button class="ghost" data-a="wkdel" data-id="${s.id}">Remove</button></div></div>`).join(''):'<p class="hint">Nothing recorded yet.</p>';
+  syncWalkUI()}
+function syncWalkUI(){if(shKind!=='walk')return;const l=$('#wk-listen');if(l)l.hidden=!dict;const a=$('#wk-ai');if(a)a.hidden=!sampleFn;
+  const n=(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length)).length,p=$('#wk-plain');if(p)p.disabled=!n;if(a)a.disabled=!n;
+  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Start listening, then say the room as you enter it, for example "this is bedroom two", and describe what you see. Photos are filed under the current room.':(dictKnown?'Voice listening needs Chrome on Android. Here, type or tap the microphone on your keyboard, and start with the room, for example "This is bedroom two".':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
+function tagCam(){const t=$('#wk-tag');if(t)t.textContent=(walkRoom||'No room set')+'  ·  next is Photograph '+(photos.length+1)}
+async function lockScreen(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){wakeLock=null}}
+function relLock(){try{wakeLock?.release()}catch(e){}wakeLock=null}
+function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.lastArea||'';props=null;
+  sheet(`<div class="sh-h"><button class="ghost" data-a="wkclose">Done</button><b>Walk and talk</b><span style="width:60px"></span></div>
+  <div class="sh-b">
+  <div class="cam" id="wk-cam"><video id="wk-vid" playsinline muted hidden></video><span class="camtag" id="wk-tag"></span><button class="pri" data-a="camon" id="wk-camon">${ICON.cam}Start camera</button><button class="shut" data-a="shoot" id="wk-shoot" hidden aria-label="Take photo"></button></div>
+  <div class="row"><button class="pri" data-a="wklisten" id="wk-listen"${dict?'':' hidden'}>${ICON.mic}Start listening</button><button data-a="cam">${ICON.cam}Phone camera</button></div>
+  <label for="wk-room">Current room or elevation</label><input id="wk-room" class="big" list="areas" autocomplete="off" value="${esc(walkRoom)}" placeholder="e.g. Bedroom 2">
+  <p class="hint" id="wk-help"></p>
+  <label for="wk-say">Type, or use your keyboard microphone</label><textarea id="wk-say" rows="2" placeholder="e.g. This is the kitchen. Hairline crack above the window, about 400 mm long."></textarea>
+  <div class="row"><button data-a="wksend">Add to notes</button></div>
+  <h3>Voice notes</h3><div id="wk-list"></div>
+  <div class="row"><button class="pri" data-a="wkai" id="wk-ai" hidden>Write observations with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
+  <p class="hint" id="wk-msg"></p><div id="wk-rev"></div></div>`,'walk',cur.id);
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('#wk-cam').hidden=true;
+  renderWalkList();tagCam();lockScreen()}
+async function camOn(){const v=$('#wk-vid');try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}},audio:false});
+    if(shKind!=='walk'||!$('#wk-vid')){camOff();return}v.srcObject=stream;v.hidden=false;await v.play().catch(()=>{});$('#wk-camon').hidden=true;$('#wk-shoot').hidden=false;tagCam()}
+  catch(e){camOff();const c=$('#wk-cam');if(c)c.hidden=true;toast(e&&e.name==='NotFoundError'?'No camera found. Use Phone camera instead.':'Camera blocked. Allow the camera for this site in Chrome settings, or use Phone camera.')}}
+function camOff(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+let shooting=false;
+async function shoot(){const v=$('#wk-vid');if(!stream||!v||!v.videoWidth||shooting)return;shooting=true;
+  try{const d={src:v,w:v.videoWidth,h:v.videoHeight};const full=await jpeg(d,2048,.88),th=await jpeg(d,420,.72);v.classList.remove('flash');void v.offsetWidth;v.classList.add('flash');
+    const p=await savePhoto(full,th,Date.now());await touch();render();toast(`Photograph ${num(p.id)} saved${walkRoom?' to '+walkRoom:''}`)}
+  catch(e){toast('Could not save that photo. The phone may be low on storage.')}finally{shooting=false}}
+function pending(){return(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length))}
+async function plainConvert(){const segs=pending();if(!segs.length){toast('No new notes to add');return}
+  let n=0;for(const s of segs){if(!s.text.trim()&&!s.photos.length)continue;const o={...blankObs(),kind:'note',area:s.area||'',text:stop(s.text)||'Photographed.',photos:[...s.photos],id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1,custom:false};await S.put('obs',o);obs.push(o);s.done=true;n++}
+  obs.sort(byOrd);await touch();closeSheet();tab='obs';render();toast(`${n} note${n>1?'s':''} added. Tap any one to tidy the wording.`)}
+const PROMPT=`You are helping an experienced forensic structural engineer in Australia turn notes dictated during a building site inspection into the Observations section of a report.
+
+Each segment below gives the room or elevation he was in, what he said (speech recognition, so expect missing punctuation and the odd misheard word), and the photograph numbers taken there.
+
+Rules:
+- Write each observation as a plain physical statement in the past tense, in Australian English, for example: "A diagonal crack was observed in the plasterboard wall lining above the bedroom door head."  Use metric units with a space, for example 1.5 mm.
+- Record only what he said he saw or measured.  Do not add causes, mechanisms, opinions, severity ratings, recommendations or anything he did not say.  Do not invent or estimate dimensions.  If he gave a cause or opinion, leave it out of the text.
+- One observation per distinct item.  Leave out filler, room announcements and words addressed to the app.
+- Keep the room given for the segment unless he clearly named a different room in what he said.
+- For cracks set kind "crack" and also fill element (e.g. "plasterboard wall lining"), position, orientation (one of vertical, horizontal, diagonal, stepped, curved, irregular, or ""), width_mm, length_mm and offset_mm as plain numbers in mm written as strings, or "" if not said.  Convert metres to mm.  For anything else set kind "note" and leave those fields "".
+- photos: the photograph numbers from that segment that show this item.  If unsure, give all of the segment's photos.
+
+Return {"observations": [...]}, one object per observation, in walking order, for example:
+{"observations":[{"area":"Bedroom 2","kind":"crack","element":"plasterboard wall lining","position":"above the door head","orientation":"diagonal","width_mm":"1.5","length_mm":"600","offset_mm":"","text":"A diagonal crack was observed in the plasterboard wall lining above the door head.  The crack measured up to 1.5 mm wide and approximately 600 mm long.","photos":[3]}]}
+
+Segments:
+`;
+const str=x=>typeof x==='string'?x.trim():typeof x==='number'?String(x):'';
+const mm=x=>{const m=str(x).match(/\d+(?:\.\d+)?/);return m?m[0]:''};
+async function aiConvert(btn){if(!sampleFn)return;const segs=pending();if(!segs.length){toast('No new notes to convert');return}
+  const data=segs.map(s=>({room:s.area||'Not stated',said:s.text.trim()||'(photos only)',photos:s.photos.map(num).filter(n=>n>0)}));
+  const msg=$('#wk-msg');btn.disabled=true;msg.textContent='Claude is writing the observations. This can take up to a minute.';$('#wk-rev').innerHTML='';
+  try{const arr=await sampleFn.json(PROMPT+JSON.stringify(data,null,1),{modelTier:'default',cache:false});
+    props=(Array.isArray(arr)?arr:[]).slice(0,60).map(p=>{p=p||{};const kind=p.kind==='crack'?'crack':'note',o=str(p.orientation).toLowerCase();
+      return{kind,area:str(p.area),el:str(p.element),pos:str(p.position),orient:ORIENT.includes(o)?o:'',w:mm(p.width_mm),l:mm(p.length_mm),off:mm(p.offset_mm),text:str(p.text),
+        photos:(Array.isArray(p.photos)?p.photos:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=photos.length).map(n=>photos[n-1].id)}}).filter(o=>o.text);
+    propSegs=segs.map(s=>s.id);
+    if(!props.length){msg.textContent='Claude did not find any observations in these notes. You can add them as plain notes instead.';return}
+    msg.textContent='';
+    $('#wk-rev').innerHTML=`<h3>Proposed observations</h3><p class="hint">Check each one against what you saw.  Untick any you don't want, then add them.  You can edit them afterwards.</p>${props.map((o,i)=>`<label class="rv segc"><input type="checkbox" data-rv="${i}" checked><span><b>${esc(o.area||'General')}</b><br>${esc(tidy(o.text))}${o.photos.length?`<span class="refs">${esc(refs(o.photos.map(num)))}</span>`:''}</span></label>`).join('')}<div class="row"><button class="pri" data-a="wkadd">Add ticked observations</button><button data-a="wkdiscard">Discard</button></div>`;
+    $('#wk-rev').scrollIntoView({block:'start'});
+  }catch(e){const c=e&&e.code;msg.textContent=c==='auth'?'Claude did not accept your API key. Check it in Settings, or add them as plain notes.':c==='rate_limited'?'Claude is busy or your API limit is reached. Try again shortly, or add them as plain notes.':c==='net'?'No connection to Claude. Try again when you have signal, or add them as plain notes. Your notes are saved.':c==='credit'?'Your Claude API account needs credit. Top it up, or add them as plain notes.':c==='refused'?'Claude declined these notes. Add them as plain notes instead.':'That did not work. Try again, or add them as plain notes.'}
+  finally{btn.disabled=false;syncWalkUI()}}
+async function addProposals(){if(!props)return;const keep=props.filter((o,i)=>sh.querySelector(`[data-rv="${i}"]`)?.checked);
+  for(const p of keep){const o={...blankObs(),...p,id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1};o.custom=o.kind==='crack'?o.text.trim()!==crackSentence(o).trim():false;await S.put('obs',o);obs.push(o)}
+  (cur.walk||[]).forEach(s=>{if(propSegs.includes(s.id))s.done=true});props=null;obs.sort(byOrd);await touch();closeSheet();tab='obs';render();
+  toast(keep.length?`${keep.length} observation${keep.length>1?'s':''} added`:'Nothing added')}
+
+/* ---------- standalone: speech, address, settings, Claude ---------- */
+let installEvt=null,inGeo=null,sugs=[],sugTimer=null,sugCtl=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!cur)render()});
+function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null,want=false,running=false;const h={p:()=>{},f:()=>{},s:()=>{}};
+  function boot(){rec=new SR();rec.lang='en-AU';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
+    rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)h.f({text:r[0].transcript});else interim+=r[0].transcript}if(interim)h.p({text:interim})};
+    rec.onstart=()=>{running=true;h.s({state:'listening'})};
+    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;h.s({state:'idle',reason:'not_granted'})}};
+    rec.onend=()=>{running=false;if(want&&!document.hidden){setTimeout(()=>{if(want&&!running){try{rec.start()}catch(x){h.s({state:'idle'})}}},120);return}h.s({state:'idle'})}}
+  return{start(){want=true;if(!rec)boot();if(!running){try{rec.start()}catch(e){}}return Promise.resolve()},
+    stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    resume(){if(want&&!running&&rec){try{rec.start()}catch(e){}}},
+    onPartial:f=>{h.p=f},onFinal:f=>{h.f=f},onState:f=>{h.s=f}}}
+const ST={'Queensland':'QLD','New South Wales':'NSW','Victoria':'VIC','South Australia':'SA','Western Australia':'WA','Tasmania':'TAS','Northern Territory':'NT','Australian Capital Territory':'ACT'};
+function fmtAddr(p){p=p||{};let street=[p.housenumber,p.street].filter(Boolean).join(' ');if(p.name&&p.name!==p.street&&!p.housenumber)street=street?p.name+', '+street:p.name;
+  const sub=p.locality||p.district||p.city||'',st=p.countrycode==='AU'?(ST[p.state]||p.state||''):'';
+  return[street,[sub,st,p.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
+function mapLink(){const m=$('#in-map');if(!m)return;const a=$('#in-addr')?.value.trim(),q=inGeo?inGeo.lat+','+inGeo.lon:a;
+  if(!q){m.innerHTML='';return}m.innerHTML=`<a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}">Open in Google Maps</a>`}
+function locate(){const msg=$('#in-locmsg'),b=$('#in-loc');if(!navigator.geolocation){msg.textContent='This phone is not sharing its location with the browser.';return}
+  msg.textContent='Finding your location…';b.disabled=true;
+  navigator.geolocation.getCurrentPosition(async pos=>{const{latitude:lat,longitude:lon,accuracy:acc}=pos.coords;inGeo={lat:+lat.toFixed(6),lon:+lon.toFixed(6),acc:Math.round(acc)};
+    try{const r=await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en&limit=1`);const j=await r.json();const p=j.features&&j.features[0]&&j.features[0].properties;
+      const a=fmtAddr(p);if(a&&$('#in-addr')){$('#in-addr').value=a;msg.textContent=`Found, to within about ${inGeo.acc} m.${p&&p.housenumber?'  Check the street number.':'  Add the street number.'}`}else msg.textContent='Location saved, but no street address was found here. Type the address.'}
+    catch(e){msg.textContent='Location saved, but the address lookup needs signal. Type the address for now.'}
+    b.disabled=false;mapLink()},
+  err=>{b.disabled=false;msg.textContent=err.code===1?'Location is blocked. Allow location for this site in Chrome settings, then try again.':'Could not get your location. Try again outside, or type the address.'},
+  {enableHighAccuracy:true,timeout:20000,maximumAge:30000})}
+function addrInput(){mapLink();clearTimeout(sugTimer);const q=$('#in-addr').value.trim(),box=$('#in-sug');if(q.length<4){box.innerHTML='';return}
+  sugTimer=setTimeout(async()=>{try{sugCtl&&sugCtl.abort();sugCtl=new AbortController();
+    const bias=inGeo?`&lat=${inGeo.lat}&lon=${inGeo.lon}`:'&lat=-27.47&lon=153.02';
+    const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,{signal:sugCtl.signal});const j=await r.json();
+    sugs=(j.features||[]).filter(f=>['AU','NZ'].includes(f.properties&&f.properties.countrycode)).slice(0,5).map(f=>({a:fmtAddr(f.properties),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]})).filter(x=>x.a);
+    if(shKind!=='insp'||!$('#in-sug'))return;$('#in-sug').innerHTML=sugs.map((x,i)=>`<button data-a="pick" data-i="${i}">${esc(x.a)}</button>`).join('')}catch(e){}},450)}
+function pickSug(i){const x=sugs[i];if(!x)return;$('#in-addr').value=x.a;inGeo={lat:+x.lat.toFixed(6),lon:+x.lon.toFixed(6),acc:null};$('#in-sug').innerHTML='';$('#in-locmsg').textContent='Check the street number.';mapLink()}
+const KEYNAME='claude-api-key';
+const claudeKey=()=>{try{return localStorage.getItem(KEYNAME)||''}catch(e){return''}};
+function openSettings(){const k=claudeKey();
+  sheet(`<div class="sh-h"><button class="ghost" data-a="close">Done</button><b>Settings</b><span style="width:60px"></span></div><div class="sh-b">
+  <h3>Claude for Walk and talk</h3>
+  <p>Claude can turn your Walk and talk notes into report observations. This needs a Claude API key, which is billed by Anthropic for each use. Without one, Add as plain notes still works.</p>
+  <p class="hint">Create a key at platform.claude.com under API keys. It is kept on this phone only, and your notes go to Anthropic only when you tap Write observations with Claude.</p>
+  ${k?`<p><b>A key is saved on this phone.</b></p><div class="row"><button class="danger" data-a="delkey">Remove key</button></div>`:`<label for="st-key">Claude API key</label><input id="st-key" type="password" autocomplete="off" placeholder="sk-ant-…"><div class="row"><button class="pri" data-a="savekey">Save key</button></div>`}
+  <h3>Address lookup</h3><p class="hint">Use my location and address suggestions use OpenStreetMap's free lookup service, so the address you type and your location are sent to it.</p>
+  <h3>Storage</h3><p class="hint">Inspections and photos are saved in this browser on this phone only. ${esc(usage)}</p></div>`,'settings',null)}
+function saveKey(){const v=($('#st-key').value||'').trim();if(!/^sk-ant-/.test(v)){toast('That does not look like a Claude API key');return}try{localStorage.setItem(KEYNAME,v)}catch(e){toast('Could not save the key on this phone');return}
+  sampleFn={json:claudeJSON};openSettings();toast('Key saved')}
+const OBS_SCHEMA={type:'object',additionalProperties:false,required:['observations'],properties:{observations:{type:'array',items:{type:'object',additionalProperties:false,
+  required:['area','kind','element','position','orientation','width_mm','length_mm','offset_mm','text','photos'],
+  properties:{area:{type:'string'},kind:{type:'string',enum:['crack','note']},element:{type:'string'},position:{type:'string'},orientation:{type:'string',enum:['vertical','horizontal','diagonal','stepped','curved','irregular','']},
+    width_mm:{type:'string'},length_mm:{type:'string'},offset_mm:{type:'string'},text:{type:'string'},photos:{type:'array',items:{type:'integer'}}}}}}};
+let sdkP=null;
+async function claudeJSON(prompt){const key=claudeKey();if(!key)throw{code:'auth'};
+  let Anthropic;try{Anthropic=(await(sdkP=sdkP||import('https://esm.sh/@anthropic-ai/sdk@1.20.0'))).default}catch(e){sdkP=null;throw{code:'net'}}
+  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
+  const base={model:'claude-opus-5-6',max_tokens:16000,output_config:{effort:'medium',format:{type:'json_schema',schema:OBS_SCHEMA}},messages:[{role:'user',content:prompt}]};
+  let r;
+  try{try{r=await client.beta.messages.create({...base,betas:['server-side-fallback-2026-07-01'],fallbacks:'default'})}
+    catch(e){if(e instanceof Anthropic.BadRequestError)r=await client.messages.create(base);else throw e}}
+  catch(e){if(e instanceof Anthropic.AuthenticationError||e instanceof Anthropic.PermissionDeniedError)throw{code:'auth'};
+    if(e instanceof Anthropic.RateLimitError)throw{code:'rate_limited'};
+    if(e instanceof Anthropic.APIConnectionError)throw{code:'net'};
+    if(e instanceof Anthropic.BadRequestError&&/credit/i.test(e.message||''))throw{code:'credit'};
+    throw{code:'error'}}
+  if(r.stop_reason==='refusal')throw{code:'refused'};
+  if(r.stop_reason!=='end_turn')throw{code:'error'};
+  const t=r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+  try{return JSON.parse(t).observations}catch(e){throw{code:'error'}}}
+
+/* ---------- copy and zip ---------- */
+async function copyText(s,label){try{await navigator.clipboard.writeText(s);toast(label+' copied')}catch(e){
+  const ta=document.createElement('textarea');ta.value=s;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();
+  toast(ok?label+' copied':'Copy was blocked here. Press and hold the text below to select it.')}}
+let zipP=null;
+const loadZip=()=>window.JSZip?Promise.resolve():(zipP=zipP||new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=res;s.onerror=()=>{zipP=null;rej(new Error('load'))};document.head.append(s)}));
+const safe=s=>String(s||'').replace(/[\\/:*?"<>|\n\r\t]+/g,' ').replace(/\s+/g,' ').trim();
+async function saveZip(){if(!dl)return;const b=$('#zipb');if(b){b.disabled=true;b.textContent='Building zip…'}
+  try{await loadZip()}catch(e){}
+  if(!window.JSZip){toast('The zip needs a signal to build. Copy the text for now.');render();return}
+  const z=new JSZip(),w=Math.max(2,String(photos.length).length);
+  for(let i=0;i<photos.length;i++){const p=photos[i],r=await S.get('full',p.id).catch(()=>null);if(r&&r.blob)z.file(`Photograph ${String(i+1).padStart(w,'0')}${p.area.trim()?' - '+safe(p.area).slice(0,40):''}.jpg`,r.blob)}
+  z.file('Observations and photograph log.txt',fullText().replace(/\n/g,'\r\n'));
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});render();
+  try{await dl.save({filename:`${safe(cur.date)} ${safe(cur.addr||'Inspection').slice(0,60)}.zip`,data:blob});toast('Zip saved')}
+  catch(e){const c=e&&e.code;toast(c==='declined'?'Not saved':c==='host_unavailable'?'This app can\'t save files. Open this page in Chrome to save the zip.':c==='too_large'?'The zip is too large to save here.':'The zip could not be saved here. Copy the text instead.');
+    if(c==='host_unavailable'||c==='unavailable'){dl=null;render()}}}
+
+/* ---------- events ---------- */
+const A={
+  new:()=>openInspSheet(null),open:b=>openInsp(b.dataset.id),back:()=>goHome(),editinsp:()=>openInspSheet(cur),saveinsp:saveInsp,delinsp:delInsp,
+  tab:b=>{tab=b.dataset.t;render();scrollTo(0,0)},
+  cam:()=>$('#cam').click(),gal:()=>$('#gal').click(),
+  next:()=>{closeSheet();render();$('#cam').click()},
+  photo:b=>openPhoto(b.dataset.id),close:()=>{closeSheet();render()},
+  pmove:b=>movePhoto(+b.dataset.d),pdel:delPhoto,
+  addob:b=>{const ph=b.dataset.photo;if(shKind==='photo')flushPhoto();closeSheet();openObs(null,{photo:ph})},
+  ob:b=>openObs(b.dataset.id),obsave:saveObs,
+  obcancel:async()=>{if(od&&od.dirty&&!await ask('Discard the changes to this observation?','Discard'))return;closeSheet();render()},
+  obreset:()=>{od.custom=false;od.text=crackSentence(od);$('#ob-text').value=od.text;od.dirty=true;syncObs()},
+  obpick:b=>{const id=b.dataset.id,i=od.photos.indexOf(id);if(i<0)od.photos.push(id);else od.photos.splice(i,1);b.setAttribute('aria-pressed',i<0);od.dirty=true;syncObs()},
+  omove:b=>moveObs(+b.dataset.d),odel:delObs,
+  copy:b=>{const w=b.dataset.w;copyText(w==='obs'?obsText():w==='log'?logText():fullText(),w==='obs'?'Observations':w==='log'?'Photo log':'Report text')},
+  zip:saveZip,mic:b=>toggleMic(b.dataset.for),micstop:()=>dict?.stop().catch(()=>{}),
+  locate:()=>locate(),pick:b=>pickSug(+b.dataset.i),settings:()=>openSettings(),savekey:()=>saveKey(),delkey:()=>{try{localStorage.removeItem(KEYNAME)}catch(e){}sampleFn=null;openSettings();toast('Claude key removed from this phone')},
+  install:async()=>{const ev=installEvt;installEvt=null;if(ev){ev.prompt();try{await ev.userChoice}catch(e){}}render()},
+  walk:()=>openWalk(),wkclose:()=>{closeSheet();render()},camon:()=>camOn(),shoot:()=>shoot(),
+  wklisten:()=>{if(!dict)return;if(listening&&dictFor==='__walk'){dict.stop().catch(()=>{});return}dictFor='__walk';if(listening){markMics();return}
+    dict.start().catch(e=>{if(String(e&&(e.code||e.message||e)).includes('not_granted')){dict=null;document.body.classList.remove('dict');syncWalkUI();toast('Microphone not allowed here. Use the typing box with your keyboard microphone.')}})},
+  wksend:()=>{const t=$('#wk-say');if(!t.value.trim())return;walkPhrase(t.value);t.value=''},
+  wkdel:b=>{const i=cur.walk.findIndex(x=>x.id===b.dataset.id);if(i<0)return;const s=cur.walk.splice(i,1)[0];saveWalk(true);renderWalkList();toast('Note removed',()=>{cur.walk.splice(i,0,s);saveWalk(true);renderWalkList()})},
+  wkai:b=>aiConvert(b),wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
+  undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
+sh.addEventListener('input',e=>{if(shKind==='photo')photoInput();else if(shKind==='obs')obsInput(e);else if(shKind==='walk')walkInput(e);else if(shKind==='insp'&&e.target.id==='in-addr')addrInput()});
+$('#cam').addEventListener('change',e=>{const f=e.target.files;addFiles(f,true).finally(()=>{e.target.value=''})});
+$('#gal').addEventListener('change',e=>{const f=e.target.files;addFiles(f,false).finally(()=>{e.target.value=''})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shKind&&$('#dlg').hidden){if(shKind==='obs')A.obcancel();else A.close()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPhoto()});
+$('#elems').innerHTML=ELEMS.map(a=>`<option value="${esc(a)}">`).join('');
+
+/* ---------- example inspection (first run only) ---------- */
+function drawSample(v){const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
+  if(!v){let gr=g.createLinearGradient(0,0,0,500);gr.addColorStop(0,'#7fb6dc');gr.addColorStop(1,'#d8ecf6');g.fillStyle=gr;g.fillRect(0,0,1200,900);
+    g.fillStyle='#6d3428';g.beginPath();g.moveTo(80,340);g.lineTo(600,130);g.lineTo(1120,340);g.closePath();g.fill();
+    g.fillStyle='#b4552e';g.fillRect(140,340,920,430);g.strokeStyle='rgba(236,226,210,.75)';g.lineWidth=3;
+    for(let y=340,r=0;y<770;y+=26,r++){g.beginPath();g.moveTo(140,y);g.lineTo(1060,y);g.stroke();for(let x=140+(r%2?0:30);x<1060;x+=60){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+26);g.stroke()}}
+    g.fillStyle='#f2efe9';g.fillRect(230,430,290,200);g.fillStyle='#55707f';g.fillRect(245,445,260,170);g.fillStyle='#f2efe9';g.fillRect(372,445,6,170);
+    g.fillRect(700,460,170,310);g.fillStyle='#3f4a3c';g.fillRect(712,472,146,298);
+    g.fillStyle='#6b8a4b';g.fillRect(0,770,1200,130);g.fillStyle='#bdb8ad';g.fillRect(690,770,190,130)}
+  else{g.fillStyle='#e7e1d6';g.fillRect(0,0,1200,900);g.fillStyle='#f6f3ee';g.fillRect(0,0,1200,70);g.fillStyle='#d6cec1';g.fillRect(0,70,1200,12);
+    g.fillStyle='#fbfaf7';g.fillRect(420,250,360,650);g.fillStyle='#c6a378';g.fillRect(446,276,308,624);g.fillStyle='#86663f';g.beginPath();g.arc(712,600,11,0,7);g.fill();
+    g.strokeStyle='#463c33';g.lineWidth=3;g.beginPath();[[780,252],[798,230],[808,206],[832,184],[842,160],[866,134],[878,108],[900,84]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();
+    g.fillStyle='#a99d8b';g.fillRect(0,872,1200,28)}
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+async function seed(){if(await S.get('meta','seeded'))return;await S.put('meta',1,'seeded');if((await S.all('insp')).length)return;
+  const id=uid(),now=Date.now();await S.put('insp',{id,addr:'12 Example Street, Sampleton QLD',ref:'EX-0001',date:today(),by:'',wx:'Fine and dry',sample:true,at:now,updated:now,lastArea:'Bedroom 2'});
+  const caps=[['Front elevation','General view of the dwelling.'],['Bedroom 2','View of the cracking above the door frame.']],ids=[];
+  for(let i=0;i<2;i++){const b=await drawSample(i),d=await decode(b),th=await jpeg(d,420,.72);d.done();const pid=uid();ids.push(pid);
+    await S.put('full',{id:pid,blob:b});await S.put('photos',{id:pid,inspId:id,ord:i+1,area:caps[i][0],caption:caps[i][1],takenAt:now,thumb:th})}
+  const c={id:uid(),inspId:id,kind:'crack',area:'Bedroom 2',el:'plasterboard wall lining',pos:'extending from the top corner of the door frame towards the ceiling',orient:'diagonal',w:'1.5',l:'450',off:'',extra:'',custom:false,photos:[ids[1]],at:now,ord:2};c.text=crackSentence(c);
+  await S.put('obs',{id:uid(),inspId:id,kind:'note',area:'Front elevation',el:'',pos:'',orient:'',w:'',l:'',off:'',extra:'',text:'The dwelling is a single storey brick veneer house with a pitched tiled roof.',custom:false,photos:[ids[0]],at:now,ord:1});
+  await S.put('obs',c)}
+
+/* ---------- start ---------- */
+function snap(){let draft=null;if(shKind==='obs'&&od)draft={k:'obs',od};else if(shKind==='insp'&&$('#in-addr'))draft={k:'insp',ref:shRef,f:readInsp()};else if(shKind==='walk')draft={k:'walk',room:walkRoom};return{curId:cur?cur.id:null,tab,draft}}
+async function start(data){data=data||{};
+  try{idb=await openDB()}catch(e){idb=null}
+  try{await seed()}catch(e){console.log('seed',e)}
+  try{lastBy=(await S.get('meta','by'))||''}catch(e){}
+  await loadList().catch(()=>{insps=[]});
+  if(data.curId&&insps.some(i=>i.id===data.curId)){tab=data.tab||'photos';await openInsp(data.curId)}else render();
+  const d=data.draft;if(d&&d.k==='obs'&&cur)openObs(d.od.id,{draft:d.od});else if(d&&d.k==='insp')openInspSheet(d.ref?cur:null,d.f);else if(d&&d.k==='walk'&&cur){walkRoom=d.room||'';openWalk()}
+  try{window.claude?.hot?.snapshot?.(snap)}catch(e){}
+  try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
+  estimate();
+  dl={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
+  loadZip().catch(()=>{});
+  sampleFn=claudeKey()?{json:claudeJSON}:null;
+  dictKnown=true;const x=makeDict();
+  if(x){dict=x;document.body.classList.add('dict');
+    x.onPartial(({text})=>{$('#interim').textContent=text||'Listening…'});
+    x.onFinal(({text})=>{appendFinal(text);$('#interim').textContent='Listening…'});
+    x.onState(({state,reason})=>{listening=state==='listening';markMics();if(reason==='not_granted'){toast('Microphone blocked. Allow it for this site in Chrome settings.')}})}
+  render();syncWalkUI();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dict)dict.resume()});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+const H=window.claude&&window.claude.hot;
+if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
+}
+</script>
+</body>
+</html>

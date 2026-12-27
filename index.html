@@ -472,6 +472,8 @@ function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.
   <div class="row"><button data-a="wksend">Add to notes</button></div>
   <h3>Voice notes</h3><div id="wk-list"></div>
   <div class="row"><button class="pri" data-a="wkai" id="wk-ai">Check photos and write notes with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
+  <div class="row"><button data-a="wkshare" id="wk-share">Send to the Claude app (no API key)</button></div>
+  <p class="hint">Sends your notes and these photos to the Claude app on your phone, using your normal Claude plan.  Pick Claude in the share list.  Claude replies with the checked photos and observations in the chat, ready to copy into your report.</p>
   <p class="hint" id="wk-msg"></p><div id="wk-rev"></div></div>`,'walk',cur.id);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('#wk-cam').hidden=true;
   renderWalkList();tagCam();lockScreen()}
@@ -557,6 +559,23 @@ async function batchContent(segs){const c=[{type:'text',text:PROMPT}];
       try{c.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await imgFor(p)}})}catch(e){}}}
   return c}
 let photoChecks=null;
+const CHAT_PROMPT=`I am a forensic structural engineer in Australia. Below are notes I dictated during a building site inspection, by room, with the photographs taken while I was talking (attached, named by photograph number).
+
+1. Look at each attached photograph. For each one, say whether it clearly shows what I was describing when it was taken, and give a short factual report caption, for example "Photograph 4: View of the diagonal crack above the door head." List any that don't match, so I can drop them.
+2. Then write the Observations section, grouped by room, as plain physical statements in the past tense in Australian English, with metric units (for example 1.5 mm) and two spaces after each full stop. Reference matching photographs at the end of each paragraph, for example "(Photograph 4)." Record only what I said I saw or measured. Do not add causes, opinions, severity ratings, recommendations or dimensions I didn't give.
+
+Notes:
+`;
+async function shareToClaude(){const segs=pending();if(!segs.length){toast('No new notes to send');return}
+  let text=CHAT_PROMPT;const files=[];
+  for(const s of segs){text+=`\n${s.area||'Room not stated'}: ${s.text.trim()||'(photos only)'}`;
+    for(const id of s.photos){const p=photos.find(x=>x.id===id);if(!p)continue;const n=num(id);text+=`\n  Photograph ${n}, taken while I said: "${(p.said||p.caption||'').slice(0,300)}"`;
+      if(files.length<20){try{const r=await S.get('full',id);const d=await decode(r&&r.blob||p.thumb);const b=await jpeg(d,1600,.85);d.done();files.push(new File([b],`Photograph ${n}.jpg`,{type:'image/jpeg'}))}catch(e){}}}}
+  const more=segs.reduce((a,s)=>a+s.photos.length,0)-files.length;
+  if(more>0)text+=`\n\n(${more} more photographs were taken but not attached.)`;
+  if(navigator.canShare&&files.length&&navigator.canShare({files,text})){try{await navigator.share({files,text});toast('Sent.  Finish in the Claude app.');return}catch(e){if(e&&e.name==='AbortError')return}}
+  else if(navigator.share&&!files.length){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+  await copyText(text,'Notes for Claude');toast(files.length?'Sharing photos is not supported here.  Notes copied; attach the photos in Claude yourself.':'Notes copied.  Paste them into the Claude app.')}
 async function aiConvert(btn){const segs=pending();if(!segs.length){toast('No new notes to convert');return}
   const msg=$('#wk-msg');btn.disabled=true;$('#wk-rev').innerHTML='';
   const nph=segs.reduce((a,s)=>a+s.photos.length,0);
@@ -698,6 +717,7 @@ const A={
     dict.start().catch(e=>{if(String(e&&(e.code||e.message||e)).includes('not_granted')){dict=null;document.body.classList.remove('dict');syncWalkUI();toast('Microphone not allowed here. Use the typing box with your keyboard microphone.')}})},
   wksend:()=>{const t=$('#wk-say');if(!t.value.trim())return;walkPhrase(t.value);t.value=''},
   wkdel:b=>{const i=cur.walk.findIndex(x=>x.id===b.dataset.id);if(i<0)return;const s=cur.walk.splice(i,1)[0];saveWalk(true);renderWalkList();toast('Note removed',()=>{cur.walk.splice(i,0,s);saveWalk(true);renderWalkList()})},
+  wkshare:()=>shareToClaude(),
   wkai:b=>{if(!claudeKey()){closeSheet();openSettings();toast('Add your Claude API key first');return}aiConvert(b)},wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
   undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()}
 };

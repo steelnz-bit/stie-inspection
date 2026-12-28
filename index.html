@@ -449,14 +449,14 @@ function walkPhrase(raw){let t=(raw||'').trim();if(!t||!cur)return;const whole=t
   appendSeg(t);
   if(recOn&&autoOn())autoCapture(roomOnly?'General view of '+walkRoom:whole,roomOnly||walkRoom!==before&&!t)}
 function saveWalk(now){clearTimeout(wTimer);if(now){touch();return}wTimer=setTimeout(()=>touch(),600)}
-function walkInput(e){const el=e.target;if(el.id==='wk-room'){walkRoom=el.value.trim();if(walkRoom)cur.lastArea=walkRoom;tagCam();return}
+function walkInput(e){const el=e.target;if(el.id==='wk-kb'){kbInput();return}if(el.id==='wk-room'){walkRoom=el.value.trim();if(walkRoom)cur.lastArea=walkRoom;tagCam();return}
   const id=el.dataset&&el.dataset.seg;if(id){const s=(cur.walk||[]).find(x=>x.id===id);if(s){s.text=el.value;saveWalk()}}}
 function renderWalkList(){const el=$('#wk-list');if(!el)return;const W=cur.walk||[];
   el.innerHTML=W.length?W.map(s=>`<div class="segc${s.done?' done':''}"><b>${esc(s.area||'No room set')}</b>${s.done?'<span class="tag">Added</span>':''}<textarea data-seg="${s.id}" rows="2" aria-label="Notes for ${esc(s.area||'no room')}">${esc(s.text)}</textarea>${s.photos.length?`<span class="refs">${esc(refs(s.photos.map(num)))}</span><span class="mini2">${s.photos.map(id=>photos.find(p=>p.id===id)).filter(Boolean).slice(-8).map(p=>`<img src="${thumb(p)}" alt="Photograph ${num(p.id)}">`).join('')}</span>`:''}<div class="row"><button class="ghost" data-a="wkdel" data-id="${s.id}">Remove</button></div></div>`).join(''):'<p class="hint">Nothing recorded yet.</p>';
   syncWalkUI()}
 function syncWalkUI(){if(shKind!=='walk')return;const a=$('#wk-ai');syncRec();
   const n=(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length)).length,p=$('#wk-plain');if(p)p.disabled=!n;if(a)a.disabled=!n;
-  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Record, point the camera at what you are describing and talk, for example "this is bedroom two, diagonal crack above the door, about 2 mm wide". The app takes the sharpest frame for each thing you describe and files it under the room you named.'+(claudeKey()?'':'  To have Claude check the photos and write the notes, add your Claude API key in Settings.'):(dictKnown?'Voice listening needs Chrome on Android. Here, type or tap the microphone on your keyboard, and start with the room, for example "This is bedroom two".':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
+  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Record, point the camera at what you are describing and talk, for example "this is bedroom two, diagonal crack above the door, about 2 mm wide". The app takes the sharpest frame for each thing you describe and files it under the room you named.'+(claudeKey()?'':'  To have Claude check the photos and write the notes, add your Claude API key in Settings.'):(dictKnown?'Tap Record, then use the microphone on your keyboard to describe what you see, starting with the room, for example "This is bedroom two".  Each pause becomes a note and a photo.':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
 function tagCam(){const t=$('#wk-tag');if(t)t.textContent=(walkRoom||'No room set')+'  ·  next is Photograph '+(photos.length+1)}
 async function lockScreen(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){wakeLock=null}}
 function relLock(){try{wakeLock?.release()}catch(e){}wakeLock=null}
@@ -464,6 +464,7 @@ function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.
   sheet(`<div class="sh-h"><button class="ghost" data-a="wkclose">Done</button><b>Walk and talk</b><span style="width:60px"></span></div>
   <div class="sh-b">
   <div class="cam" id="wk-cam"><video id="wk-vid" playsinline muted hidden></video><span class="camtag" id="wk-tag"></span><span class="rec" id="wk-rec" hidden>REC</span><button class="pri" data-a="camon" id="wk-camon">${ICON.cam}Start camera</button><button class="shut" data-a="shoot" id="wk-shoot" hidden aria-label="Take photo"></button></div>
+  <div id="wk-kbw" hidden><label for="wk-kb">Tap the microphone on your keyboard, then talk.  Each pause becomes a note and a photo.</label><textarea id="wk-kb" rows="2" enterkeyhint="done" placeholder="e.g. This is bedroom two. Diagonal crack above the door."></textarea></div>
   <div class="row"><button class="pri" data-a="wkrec" id="wk-recb">${ICON.mic}Record video and talk</button><button data-a="cam">${ICON.cam}Phone camera</button></div>
   <label class="rv"><input type="checkbox" id="wk-auto" checked> Take photos from the video automatically as I describe things</label>
   <label for="wk-room">Current room or elevation</label><input id="wk-room" class="big" list="areas" autocomplete="off" value="${esc(walkRoom)}" placeholder="e.g. Bedroom 2">
@@ -511,25 +512,29 @@ async function autoCapture(said,general){const now=Date.now(),words=said.split(/
     await touch();render();renderWalkList();toast(`Photograph ${num(p.id)} captured`)}
   catch(e){toast('Could not save a photo. The phone may be low on storage.')}
   finally{usedFrames.delete(best);best.bmp.close&&best.bmp.close();frames=frames.filter(f=>f!==best)}}
-function syncRec(){const b=$('#wk-recb'),r=$('#wk-rec');if(b){b.classList.toggle('on-air',recOn);b.innerHTML=recOn?ICON.mic+'Stop recording':ICON.mic+'Record video and talk';b.hidden=!dict&&!recOn}if(r)r.hidden=!recOn}
-async function micHelp(reason){if(recOn)stopRec();let denied=reason==='not-allowed';
+function syncRec(){const b=$('#wk-recb'),r=$('#wk-rec');if(b){b.classList.toggle('on-air',recOn);b.innerHTML=recOn?ICON.mic+'Stop recording':ICON.mic+'Record video and talk';b.hidden=false}if(r)r.hidden=!recOn}
+async function micHelp(reason,quiet){if(recOn&&!kbMode)startKb();let denied=reason==='not-allowed';
   try{const q=await navigator.permissions.query({name:'microphone'});if(q.state==='denied')denied=true}catch(e){}
   const m=$('#wk-msg');const t=reason==='audio-capture'?'No microphone was found, or another app is using it.  Close other apps that use the microphone and try again.'
     :denied?'The microphone is blocked for this app.  In Chrome tap the icon left of the web address (or ⋮ then Settings, Site settings, Microphone), and set steelnz-bit.github.io to Allow.  Also check Android Settings, Apps, Chrome, Permissions, Microphone is set to Allow.  If you installed the app, long-press its icon, tap App info, then Permissions.'
     :'This browser has no speech recognition.  Open the app in Google Chrome on Android, and check the Google app is installed and switched on.';
-  if(m){m.textContent=t;m.scrollIntoView({block:'center'})}toast(denied?'Microphone blocked. See the steps on screen.':'Voice not available. See the note on screen.')}
-async function askMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return true;
+  if(m)m.textContent=t+'  Until then, use the microphone on your keyboard while recording.';if(!quiet&&!recOn&&m)m.scrollIntoView({block:'center'})}
+async function askMic(quiet){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return true;
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());return true}
-  catch(e){micHelp(e&&e.name==='NotFoundError'?'audio-capture':'not-allowed');return false}}
+  catch(e){micHelp(e&&e.name==='NotFoundError'?'audio-capture':'not-allowed',true);return false}}
+let kbMode=false,kbTimer=null;
+function startKb(){kbMode=true;if(listening&&dictFor==='__walk')dict.stop().catch(()=>{});const w=$('#wk-kbw');if(w)w.hidden=false;const t=$('#wk-kb');if(t){t.focus();t.scrollIntoView({block:'center'})}}
+function flushKb(){clearTimeout(kbTimer);const t=$('#wk-kb');if(!t)return;const v=t.value.trim();if(!v)return;t.value='';walkPhrase(v)}
+function kbInput(){if(!phraseStart)phraseStart=Date.now();clearTimeout(kbTimer);kbTimer=setTimeout(flushKb,1800)}
 async function toggleRec(){if(recOn){stopRec();return}
-  if(dict&&!await askMic())return;
-  if(!dict){toast('Recording with voice needs Chrome on Android.');return}
-  dictFor='__walk';const started=listening?Promise.resolve():dict.start();recOn=true;syncRec();
-  started.catch(()=>{});
+  const voice=!!dict&&await askMic(true);
+  if(voice){dictFor='__walk';if(!listening)dict.start().catch(()=>{})}
+  recOn=true;syncRec();
   if(!stream)await camOn();
   if(!stream){stopRec();return}
-  frames=[];clearInterval(sampler);sampler=setInterval(sample,500);toast('Recording. Describe what you see.')}
-function stopRec(){recOn=false;clearInterval(sampler);sampler=null;frames.forEach(f=>{if(!usedFrames.has(f))f.bmp.close&&f.bmp.close()});frames=[];
+  frames=[];clearInterval(sampler);sampler=setInterval(sample,500);
+  if(voice)toast('Recording. Describe what you see.');else{startKb();toast('Recording. Use your keyboard microphone to talk.')}}
+function stopRec(){flushKb();kbMode=false;const kw=$('#wk-kbw');if(kw)kw.hidden=true;recOn=false;clearInterval(sampler);sampler=null;frames.forEach(f=>{if(!usedFrames.has(f))f.bmp.close&&f.bmp.close()});frames=[];
   if(listening&&dictFor==='__walk')dict.stop().catch(()=>{});syncRec()}
 function pending(){return(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length))}
 async function plainConvert(){const segs=pending();if(!segs.length){toast('No new notes to add');return}
@@ -735,7 +740,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 sh.addEventListener('input',e=>{if(shKind==='photo')photoInput();else if(shKind==='obs')obsInput(e);else if(shKind==='walk')walkInput(e);else if(shKind==='insp'&&e.target.id==='in-addr')addrInput()});
 $('#cam').addEventListener('change',e=>{const f=e.target.files;addFiles(f,true).finally(()=>{e.target.value=''})});
 $('#gal').addEventListener('change',e=>{const f=e.target.files;addFiles(f,false).finally(()=>{e.target.value=''})});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shKind&&$('#dlg').hidden){if(shKind==='obs')A.obcancel();else A.close()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='wk-kb'){e.preventDefault();flushKb();return}if(e.key==='Escape'&&shKind&&$('#dlg').hidden){if(shKind==='obs')A.obcancel();else A.close()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPhoto()});
 $('#elems').innerHTML=ELEMS.map(a=>`<option value="${esc(a)}">`).join('');
 

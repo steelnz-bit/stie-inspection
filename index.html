@@ -512,7 +512,17 @@ async function autoCapture(said,general){const now=Date.now(),words=said.split(/
   catch(e){toast('Could not save a photo. The phone may be low on storage.')}
   finally{usedFrames.delete(best);best.bmp.close&&best.bmp.close();frames=frames.filter(f=>f!==best)}}
 function syncRec(){const b=$('#wk-recb'),r=$('#wk-rec');if(b){b.classList.toggle('on-air',recOn);b.innerHTML=recOn?ICON.mic+'Stop recording':ICON.mic+'Record video and talk';b.hidden=!dict&&!recOn}if(r)r.hidden=!recOn}
+async function micHelp(reason){if(recOn)stopRec();let denied=reason==='not-allowed';
+  try{const q=await navigator.permissions.query({name:'microphone'});if(q.state==='denied')denied=true}catch(e){}
+  const m=$('#wk-msg');const t=reason==='audio-capture'?'No microphone was found, or another app is using it.  Close other apps that use the microphone and try again.'
+    :denied?'The microphone is blocked for this app.  In Chrome tap the icon left of the web address (or ⋮ then Settings, Site settings, Microphone), and set steelnz-bit.github.io to Allow.  Also check Android Settings, Apps, Chrome, Permissions, Microphone is set to Allow.  If you installed the app, long-press its icon, tap App info, then Permissions.'
+    :'This browser has no speech recognition.  Open the app in Google Chrome on Android, and check the Google app is installed and switched on.';
+  if(m){m.textContent=t;m.scrollIntoView({block:'center'})}toast(denied?'Microphone blocked. See the steps on screen.':'Voice not available. See the note on screen.')}
+async function askMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return true;
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());return true}
+  catch(e){micHelp(e&&e.name==='NotFoundError'?'audio-capture':'not-allowed');return false}}
 async function toggleRec(){if(recOn){stopRec();return}
+  if(dict&&!await askMic())return;
   if(!dict){toast('Recording with voice needs Chrome on Android.');return}
   dictFor='__walk';const started=listening?Promise.resolve():dict.start();recOn=true;syncRec();
   started.catch(()=>{});
@@ -614,7 +624,7 @@ function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
   function boot(){rec=new SR();rec.lang='en-AU';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
     rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)h.f({text:r[0].transcript});else interim+=r[0].transcript}if(interim)h.p({text:interim})};
     rec.onstart=()=>{running=true;h.s({state:'listening'})};
-    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;h.s({state:'idle',reason:'not_granted'})}};
+    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){want=false;h.s({state:'idle',reason:e.error})}};
     rec.onend=()=>{running=false;if(want&&!document.hidden){setTimeout(()=>{if(want&&!running){try{rec.start()}catch(x){h.s({state:'idle'})}}},120);return}h.s({state:'idle'})}}
   return{start(){want=true;if(!rec)boot();if(!running){try{rec.start()}catch(e){}}return Promise.resolve()},
     stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
@@ -771,7 +781,7 @@ async function start(data){data=data||{};
   if(x){dict=x;document.body.classList.add('dict');
     x.onPartial(({text})=>{if(!phraseStart)phraseStart=Date.now();$('#interim').textContent=text||'Listening…'});
     x.onFinal(({text})=>{appendFinal(text);$('#interim').textContent='Listening…'});
-    x.onState(({state,reason})=>{listening=state==='listening';markMics();if(reason==='not_granted'){toast('Microphone blocked. Allow it for this site in Chrome settings.')}})}
+    x.onState(({state,reason})=>{listening=state==='listening';markMics();if(reason&&reason!=='stopped'&&reason!=='viewer_stopped'&&reason!=='hidden'){micHelp(reason)}})}
   render();syncWalkUI();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dict)dict.resume()});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

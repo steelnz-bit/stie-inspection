@@ -251,35 +251,42 @@ function renderMeas(){const el=$('#wk-meas');if(!el||!cur)return;const M=cur.mea
 /* ---------- compiled report ---------- */
 const PH='[To be completed.]';
 function hhmm(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-function reportData(){const c=cur,secs=[];
-  secs.push({no:1,title:'Instructions',paras:[PH]});
-  secs.push({no:2,title:'Salient history',paras:[PH]});
-  const intro=tidy(`An inspection of the property at ${c.addr||'the property'} was undertaken on ${fmtDate(c.date)}${c.by?' by '+c.by:''}.${c.wx?'  The weather at the time of the inspection was '+c.wx.replace(/\.$/,'').replace(/^./,m=>m.toLowerCase())+'.':''}${photos.length?'  Photographs taken during the inspection are presented in Appendix A.':''}`);
+const LIMITS=c=>[`This report is based on a visual, non-invasive inspection of the accessible areas of the property on ${fmtDate(c.date)}.  No testing, excavation or removal of linings or finishes was undertaken.`,
+  'Concealed elements, including footings, wall and roof framing and in-ground services, were not inspected.  Our observations are limited to the conditions apparent at the time of the inspection.',
+  'This report has been prepared for the purpose stated in the instructions and should not be relied on for any other purpose.'];
+const paras=t=>String(t||'').split(/\n\s*\n|\n(?=\d+\.\d+\s)/).map(x=>tidy(x.replace(/^\s*\d+\.\d+\s+/,'').replace(/\n/g,' '))).filter(Boolean);
+function reportData(){const c=cur,S2=c.sec||{},secs=[];
+  const sec=(no,title,key,ph)=>{const ps=paras(S2[key]);secs.push({no,title,paras:ps.length?ps:[ph],draft:ps.length&&S2[key+'By']==='claude'})};
+  sec(1,'Instructions','inst','[To be completed: who instructed us, on whose behalf, and the questions we were asked to answer.]');
+  sec(2,'Salient history','hist','[To be completed: the reported event and relevant history, attributed to its source.]');
   const kp=photos.findIndex(p=>p.overview)+1;
-  const kpText=kp?`Photograph ${kp} is a key view of the ${(photos[kp-1].area||'property').replace(/^./,m=>m.toLowerCase())}, and the observations below are located by reference to the rooms and elevations shown.`:'';
-  const ms=(c.meas||[]).length?'Measurements recorded during the inspection are summarised in Table 1.':'';
-  const groupsOut=[];let n=1;const intoNo=`3.${n++}`;
+  const intro=[`We inspected the property at ${c.addr||'the property'} on ${fmtDate(c.date)}${c.by?'.  The inspection was carried out by '+c.by:''}.`,c.wx?`The weather at the time of the inspection was ${c.wx.replace(/\.$/,'').replace(/^./,m=>m.toLowerCase())}.`:'',
+    photos.length?'Photographs taken during the inspection are presented in Appendix A.':'',
+    kp?`A general view of the ${(photos[kp-1].area||'property').replace(/^./,m=>m.toLowerCase())} is shown in Photograph ${kp}, and the observations below are described by room and elevation.`:'',
+    (c.meas||[]).length?'Measurements taken during the inspection are summarised in Table 1.':''].filter(Boolean).join('  ');
+  const groupsOut=[];let n=1;const introNo=`3.${n++}`;
   groups().forEach((list,a)=>{groupsOut.push({room:a,paras:list.map(o=>({no:`3.${n++}`,text:tidy(stop(addRefs(o.text,refsFor(o)))),claude:o.by==='claude'}))})});
-  secs.push({no:3,title:'Observations',intro:{no:intoNo,text:tidy([intro,kpText,ms].filter(Boolean).join('  '))},groups:groupsOut});
-  secs.push({no:4,title:'Discussion',paras:[PH]});
-  secs.push({no:5,title:'Conclusion',paras:[PH]});
-  return{head:[['Property',c.addr||''],['Reference',c.ref||''],['Date of inspection',fmtDate(c.date)],['Inspected by',c.by||''],['Weather',c.wx||'']].filter(r=>r[1]),secs,
+  secs.push({no:3,title:'Observations',intro:{no:introNo,text:tidy(intro)},groups:groupsOut});
+  sec(4,'Discussion','disc','[To be completed.  Use Draft discussion and conclusion to have Claude prepare a draft from the observations and photographs.]');
+  sec(5,'Conclusion','conc','[To be completed.]');
+  const lim=LIMITS(c);if(obs.some(o=>o.by==='claude'))lim.push('Items marked as noted by Claude were identified from the inspection video and photographs and are to be verified before this report is issued.');
+  secs.push({no:6,title:'Limitations',paras:lim});
+  return{head:[['Property',c.addr||''],['Reference',c.ref||''],['Date of inspection',fmtDate(c.date)],['Inspected by',c.by||''],['Weather',c.wx||''],['Report date',fmtDate(today())]].filter(r=>r[1]),secs,
     photos:photos.map((p,i)=>({n:i+1,id:p.id,cap:([stop(locOf(p)),stop(p.caption)].filter(Boolean).map(tidy).join('  ')||'')+(p.overview?'  (Key photograph.)':'')})),
     meas:(c.meas||[]).map(m=>({...m})),
     transcript:(c.transcript||[]).map(x=>({t:hhmm(x.t),room:[x.room,x.spot].filter(Boolean).join(', '),text:x.text}))}}
-function reportText(){const d=reportData(),L=['SITE INSPECTION REPORT',''];d.head.forEach(([k,v])=>L.push(k+': '+v));
-  d.secs.forEach(s=>{L.push('',`${s.no}  ${s.title.toUpperCase()}`,'');(s.paras||[]).forEach((t,i)=>L.push(`${s.no}.${i+1}  ${t}`,''));
-    if(s.intro){L.push(`${s.intro.no}  ${s.intro.text}`,'');s.groups.forEach(g=>{L.push(g.room,'');g.paras.forEach(p=>L.push(`${p.no}  ${p.text}${p.claude?'  [Noted by Claude from the video; to be verified.]':''}`,''))})}});
-  if(d.meas.length){L.push('','Table 1: Measurements','');d.meas.forEach(m=>L.push(`${m.area||'General'}${m.spot?', '+m.spot:''}  |  ${MT[m.type].label}  |  ${m.value} ${MT[m.type].unit}${m.note?'  |  '+m.note:''}`))}
+function reportText(){const d=reportData(),L=['STRUCTURAL INSPECTION REPORT',''];d.head.forEach(([k,v])=>L.push(k+': '+v));
+  d.secs.forEach(s=>{L.push('',`${s.no}  ${s.title.toUpperCase()}`,'');if(s.draft)L.push('[Draft prepared by Claude for the engineer\u2019s review.]','');(s.paras||[]).forEach((t,i)=>L.push(`${s.no}.${i+1}  ${t}`,''));
+    if(s.intro){L.push(`${s.intro.no}  ${s.intro.text}`,'');s.groups.forEach(g=>{L.push(g.room,'');g.paras.forEach(p=>L.push(`${p.no}  ${p.text}${p.claude?'  [Noted by Claude from the video; to be verified.]':''}`,''))});
+      if(d.meas.length){L.push('Table 1: Measurements','');d.meas.forEach(m=>L.push(`${m.area||'General'}${m.spot?', '+m.spot:''}  |  ${MT[m.type].label}  |  ${m.value} ${MT[m.type].unit}${m.note?'  |  '+m.note:''}`));L.push('')}}});
   if(d.photos.length){L.push('','APPENDIX A  PHOTOGRAPHS','');d.photos.forEach(p=>L.push(`Photograph ${p.n}: ${p.cap}`))}
   if(d.transcript.length){L.push('','APPENDIX B  SITE NOTES (TRANSCRIPT)','');d.transcript.forEach(x=>L.push(`${x.t}  ${x.room?x.room+': ':''}${x.text}`))}
   return L.join('\n').trim()+'\n'}
 async function openReport(){const d=reportData();
   sheet(`<div class="sh-h"><button class="ghost" data-a="close">Close</button><b>Report</b><button class="pri" data-a="repprint">Print or PDF</button></div><div class="sh-b">
   <p class="hint noprint">This is your report draft.  Sections 1, 2, 4 and 5 are for your own engineering input.  Paragraphs marked as noted by Claude come from the video and need checking against what you saw.  Use Print or PDF, then Save as PDF, or get the Word version from the Report tab.</p>
-  <article class="rep"><h1>Site inspection report</h1><table class="hd">${d.head.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>
-  ${d.secs.map(s=>`<h2>${s.no}&nbsp;&nbsp;${esc(s.title)}</h2>${(s.paras||[]).map((t,i)=>`<p class="np"><span>${s.no}.${i+1}</span><span>${esc(t)}</span></p>`).join('')}${s.intro?`<p class="np"><span>${s.intro.no}</span><span>${esc(s.intro.text)}</span></p>${s.groups.map(g=>`<h4>${esc(g.room)}</h4>${g.paras.map(p=>`<p class="np"><span>${p.no}</span><span>${esc(p.text)}${p.claude?' <i class="cl">[Noted by Claude from the video; to be verified.]</i>':''}</span></p>`).join('')}`).join('')}`:''}`).join('')}
-  ${d.meas.length?`<h4>Table 1: Measurements</h4><div class="scroll"><table class="hd" border="1" cellpadding="4" style="border-collapse:collapse"><tr><td><b>Location</b></td><td><b>Measurement</b></td><td><b>Reading</b></td><td><b>Note</b></td></tr>${d.meas.map(m=>`<tr><td>${esc((m.area||'General')+(m.spot?', '+m.spot:''))}</td><td>${esc(MT[m.type].label)}</td><td>${esc(m.value+' '+MT[m.type].unit)}</td><td>${esc(m.note||'')}</td></tr>`).join('')}</table></div>`:''}
+  <article class="rep"><h1>Structural inspection report</h1><table class="hd">${d.head.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>
+  ${d.secs.map(s=>`<h2>${s.no}&nbsp;&nbsp;${esc(s.title)}</h2>${s.draft?'<p class="cl"><i>[Draft prepared by Claude for the engineer’s review.]</i></p>':''}${(s.paras||[]).map((t,i)=>`<p class="np"><span>${s.no}.${i+1}</span><span>${esc(t)}</span></p>`).join('')}${s.intro?`<p class="np"><span>${s.intro.no}</span><span>${esc(s.intro.text)}</span></p>${s.groups.map(g=>`<h4>${esc(g.room)}</h4>${g.paras.map(p=>`<p class="np"><span>${p.no}</span><span>${esc(p.text)}${p.claude?' <i class="cl">[Noted by Claude from the video; to be verified.]</i>':''}</span></p>`).join('')}`).join('')}${d.meas.length?`<h4>Table 1: Measurements</h4><div class="scroll"><table class="hd" border="1" cellpadding="4" style="border-collapse:collapse"><tr><td><b>Location</b></td><td><b>Measurement</b></td><td><b>Reading</b></td><td><b>Note</b></td></tr>${d.meas.map(m=>`<tr><td>${esc((m.area||'General')+(m.spot?', '+m.spot:''))}</td><td>${esc(MT[m.type].label)}</td><td>${esc(m.value+' '+MT[m.type].unit)}</td><td>${esc(m.note||'')}</td></tr>`).join('')}</table></div>`:''}`:''}`).join('')}
   ${d.photos.length?`<h2>Appendix A&nbsp;&nbsp;Photographs</h2><div class="ph">${d.photos.map(p=>`<figure><img data-full="${p.id}" alt="Photograph ${p.n}"><figcaption><b>Photograph ${p.n}:</b> ${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''}
   ${d.transcript.length?`<h2>Appendix B&nbsp;&nbsp;Site notes (transcript)</h2><pre>${esc(d.transcript.map(x=>`${x.t}  ${x.room?x.room+': ':''}${x.text}`).join('\n'))}</pre>`:''}
   </article></div>`,'report',null);
@@ -295,12 +302,12 @@ async function wordReport(btn){if(btn){btn.disabled=true;btn.textContent='Buildi
   const P=(runs,o={})=>new D.Paragraph({children:runs,spacing:{after:120},...o});
   const NP=(no,t,extra)=>P([T(no+'\t'),T(t),...(extra?[T('  '+extra,{italics:true,color:'7A3E00'})]:[])],{tabStops:[{type:D.TabStopType.LEFT,position:850}],indent:{left:850,hanging:850}});
   const H=(t)=>new D.Paragraph({children:[T(t.toUpperCase(),{bold:true})],spacing:{before:280,after:120},keepNext:true});
-  const kids=[new D.Paragraph({children:[T('SITE INSPECTION REPORT',{bold:true,size:32})],spacing:{after:200}}),
+  const kids=[new D.Paragraph({children:[T('STRUCTURAL INSPECTION REPORT',{bold:true,size:32})],spacing:{after:200}}),
     new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},borders:D.TableBorders?D.TableBorders.NONE:undefined,rows:d.head.map(([k,v])=>new D.TableRow({children:[new D.TableCell({width:{size:30,type:D.WidthType.PERCENTAGE},children:[P([T(k,{bold:true})])]}),new D.TableCell({children:[P([T(v)])]})]}))})];
-  d.secs.forEach(s=>{kids.push(H(`${s.no}\u2003${s.title}`));(s.paras||[]).forEach((t,i)=>kids.push(NP(`${s.no}.${i+1}`,t)));
-    if(s.intro){kids.push(NP(s.intro.no,s.intro.text));s.groups.forEach(g=>{kids.push(P([T(g.room,{underline:{}})],{keepNext:true}));g.paras.forEach(p=>kids.push(NP(p.no,p.text,p.claude?'[Noted by Claude from the video; to be verified.]':'')))})}});
-  if(d.meas.length){kids.push(P([T('Table 1: Measurements',{bold:true})],{keepNext:true}));const C=(t,b)=>new D.TableCell({children:[P([T(t,{bold:!!b,size:20})])]});
-    kids.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[new D.TableRow({tableHeader:true,children:['Location','Measurement','Reading','Note'].map(h=>C(h,1))}),...d.meas.map(m=>new D.TableRow({children:[C((m.area||'General')+(m.spot?', '+m.spot:'')),C(MT[m.type].label),C(m.value+' '+MT[m.type].unit),C(m.note||'')]}))]}))}
+  d.secs.forEach(s=>{kids.push(H(`${s.no}\u2003${s.title}`));if(s.draft)kids.push(P([T('[Draft prepared by Claude for the engineer\u2019s review.]',{italics:true,color:'7A3E00'})]));(s.paras||[]).forEach((t,i)=>kids.push(NP(`${s.no}.${i+1}`,t)));
+    if(s.intro){kids.push(NP(s.intro.no,s.intro.text));s.groups.forEach(g=>{kids.push(P([T(g.room,{underline:{}})],{keepNext:true}));g.paras.forEach(p=>kids.push(NP(p.no,p.text,p.claude?'[Noted by Claude from the video; to be verified.]':'')))});
+      if(d.meas.length){kids.push(P([T('Table 1: Measurements',{bold:true})],{keepNext:true}));const C=(t,b)=>new D.TableCell({children:[P([T(t,{bold:!!b,size:20})])]});
+    kids.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[new D.TableRow({tableHeader:true,children:['Location','Measurement','Reading','Note'].map(h=>C(h,1))}),...d.meas.map(m=>new D.TableRow({children:[C((m.area||'General')+(m.spot?', '+m.spot:'')),C(MT[m.type].label),C(m.value+' '+MT[m.type].unit),C(m.note||'')]}))]}))}}});
   if(d.photos.length){kids.push(new D.Paragraph({children:[T('APPENDIX A\u2003PHOTOGRAPHS',{bold:true})],pageBreakBefore:true,spacing:{after:200}}));
     const cells=[];for(const p of d.photos){let img=null;try{const r=await S.get('full',p.id);const src=r&&r.blob||photos.find(x=>x.id===p.id).thumb;const dd=await decode(src);const b=await jpeg(dd,1200,.82);const w=dd.w,h=dd.h;dd.done();
         const W=300,Hh=Math.round(W*h/w);img=new D.ImageRun({type:'jpg',data:new Uint8Array(await blobBuf(b)),transformation:{width:W,height:Hh}})}catch(e){}
@@ -311,6 +318,59 @@ async function wordReport(btn){if(btn){btn.disabled=true;btn.textContent='Buildi
   const doc=new D.Document({creator:'Site inspection',title:'Site inspection report',sections:[{properties:{page:{margin:{top:1134,bottom:1134,left:1134,right:1134}}},children:kids}]});
   const blob=await D.Packer.toBlob(doc);render();
   try{await dl.save({filename:`${safe(cur.date)} ${safe(cur.addr||'Inspection').slice(0,60)} report.docx`,data:blob});toast('Word report saved')}catch(e){toast('The report could not be saved here.')}}
+
+/* ---------- Claude drafts the discussion and conclusion ---------- */
+let awaitDc=false;
+function dcPrompt(){const c=cur,S2=c.sec||{};const d=reportData();const L=[];
+  L.push(`You are a senior forensic structural engineer in Australia, experienced in insurance investigations.  Draft the DISCUSSION and CONCLUSION sections of an inspection report, using only the information below.
+
+${STYLE}
+
+Discussion:
+- Develop the opinion progressively.  Each paragraph addresses one principal point.
+- Group related damage.  For each, explain the physical mechanisms that could produce the observed pattern, relate them to the location, orientation, width and distribution of the damage, and consider reasonable alternatives (for example foundation movement, reactive soil, shrinkage, thermal movement, moisture, impact, deterioration or construction defects).
+- Say which explanation the evidence supports and why, and where the evidence is not enough, say what further information is needed (for example a level survey, history of the cracking, drainage or plumbing checks), rather than guessing.
+- Distinguish damage that may relate to a reported event from pre-existing damage, deterioration or maintenance items where the evidence allows.
+- Reference the photographs and Table 1 where they support a point.  Treat items marked "noted by Claude, to be verified" as unconfirmed.
+- Do not invent facts, dates, dimensions or history.  If the instructions or history are blank, do not assume an event.
+Conclusion:
+- Two to five short paragraphs that answer the instructions directly if they are given, otherwise summarise the findings.  Consistent with the discussion.  No new evidence.
+
+${CHECK}
+
+Reply in exactly this format and nothing else:
+DISCUSSION:
+<paragraph>
+
+<paragraph>
+CONCLUSION:
+<paragraph>
+
+<paragraph>
+
+INFORMATION:`);
+  L.push('Property: '+(c.addr||'not stated'),'Date of inspection: '+fmtDate(c.date));
+  if(paras(S2.inst).length)L.push('Instructions: '+paras(S2.inst).join('  '));else L.push('Instructions: not provided.');
+  if(paras(S2.hist).length)L.push('Salient history: '+paras(S2.hist).join('  '));else L.push('Salient history: not provided.');
+  L.push('','Observations:');d.secs[2].groups.forEach(g=>{L.push(g.room+':');g.paras.forEach(p=>L.push(`${p.no} ${p.text}${p.claude?' [noted by Claude from video, to be verified]':''}`))});
+  if(d.meas.length){L.push('','Table 1 measurements:');d.meas.forEach(m=>L.push(`${m.area||'General'}${m.spot?', '+m.spot:''}: ${MT[m.type].label} ${m.value} ${MT[m.type].unit}`))}
+  if(d.photos.length){L.push('','Photograph log:');d.photos.forEach(p=>L.push(`Photograph ${p.n}: ${p.cap}`))}
+  if(d.transcript.length){L.push('','Engineer\u2019s site notes (speech recognition):');d.transcript.slice(-80).forEach(x=>L.push(`${x.room?x.room+': ':''}${x.text}`))}
+  return L.join('\n')}
+function applyDc(t){const m=String(t||'').replace(/\*\*/g,'').match(/DISCUSSION\s*:?\s*\n([\s\S]*?)\n\s*#*\s*CONCLUSION\s*:?\s*\n([\s\S]*)$/i);if(!m)return false;
+  cur.sec=cur.sec||{};cur.sec.disc=paras(m[1]).join('\n\n');cur.sec.conc=paras(m[2]).join('\n\n');cur.sec.discBy='claude';cur.sec.concBy='claude';awaitDc=false;saveWalk(true);if(!sh.classList.contains('on')){tab='report';render()}toast('Claude\u2019s discussion and conclusion added.  Review and edit them.');return true}
+async function readDcReply(auto){let t='';try{t=await navigator.clipboard.readText()}catch(e){if(!auto)toast('The phone did not allow reading the clipboard.  Paste Claude\u2019s reply into the Discussion box instead.');return}
+  if(!/DISCUSSION\s*:?/i.test(t)||!/CONCLUSION\s*:?/i.test(t)){if(!auto)toast('The copied text is not Claude\u2019s draft yet.  Tap Copy under Claude\u2019s reply, then try again.');return}
+  applyDc(t)}
+async function draftDC(btn){if(!obs.length){toast('Add observations first');return}const msg=$('#dc-msg'),prompt=dcPrompt();
+  if(claudeKey()){btn.disabled=true;msg.textContent='Claude is drafting the discussion and conclusion.  This can take a minute.';
+    try{const t=await claudeText(prompt);if(!applyDc(t))msg.textContent='Claude\u2019s reply was not in the expected format.  Try again.';else msg.textContent=''}
+    catch(e){msg.textContent='That did not work.  Check your signal and try again.'}finally{btn.disabled=false}return}
+  awaitDc=true;const w=$('#dc-pastew');if(w)w.hidden=false;
+  if(navigator.share){try{await navigator.share({text:prompt});msg.textContent='When Claude has replied, tap Copy under its reply and come back.  The app adds the draft.';return}catch(e){if(e&&e.name==='AbortError'){awaitDc=false;return}}}
+  await copyText(prompt,'Request for Claude');msg.textContent='Paste it into the Claude app.  When Claude replies, tap Copy and come back.'}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&awaitDc)setTimeout(()=>readDcReply(true),600)});
+addEventListener('focus',()=>{if(awaitDc)setTimeout(()=>readDcReply(true),600)});
 
 /* ---------- rendering ---------- */
 function setAreas(){const used=new Set([...photos,...obs].map(x=>(x.area||'').trim()).filter(Boolean));$('#areas').innerHTML=[...used,...AREAS.filter(a=>!used.has(a))].map(a=>`<option value="${esc(a)}">`).join('')}
@@ -331,7 +391,11 @@ function renderInsp(){
   if(tab==='photos')body=chromeHint()+(photos.length?`<div class="grid">${photos.map((p,i)=>`<button class="pc" data-a="photo" data-id="${p.id}"><img src="${thumb(p)}" alt="Photograph ${i+1}"><span class="no">${i+1}</span><span class="cap"><b>${esc(p.area.trim()||'No area')}</b><i>${esc(p.caption)}</i></span></button>`).join('')}</div>`:'<div class="empty">No photos yet. Tap Photo, or Walk and talk to take photos while you describe each room. Each photo is numbered in the order taken.</div>');
   else if(tab==='obs'){const g=groups();body=obs.length?[...g].map(([a,list])=>`<h3>${esc(a)}</h3>${list.map(o=>{const ch=o.kind==='crack'?[o.orient,o.w.trim()&&o.w.trim()+' mm wide',o.l.trim()&&o.l.trim()+' mm long',o.off.trim()&&o.off.trim()+' mm offset'].filter(Boolean):[];const ps=(o.photos||[]).map(id=>photos.find(p=>p.id===id)).filter(Boolean);
     return`<button class="ob" data-a="ob" data-id="${o.id}">${o.by==='claude'?'<span class="chips"><span>Claude, from video: check on site</span></span>':''}${o.kind==='crack'?`<span class="chips"><span>Crack</span>${ch.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:''}${esc(capF(tidy(o.text)))}${ps.length?`<span class="refs">${esc(refsFor(o))}</span><span class="mini">${ps.slice(0,5).map(p=>`<img src="${thumb(p)}" alt="">`).join('')}</span>`:''}</button>`}).join('')}`).join(''):'<div class="empty">No observations yet. Tap Observation to log a crack or anything else you see.</div>'}
-  else body=`<div class="row" style="margin-top:4px"><button class="pri" data-a="repview">View full report</button><button class="pri" data-a="repdocx">Word report (.docx)</button></div>
+  else body=`<h3>Your sections</h3><p class="hint">Fill in what you know.  Claude can draft the Discussion and Conclusion from your observations, readings and photographs.  Separate paragraphs with a blank line.</p>
+    ${[['inst','1  Instructions'],['hist','2  Salient history'],['disc','4  Discussion'],['conc','5  Conclusion']].map(([k,l])=>`<label for="sec-${k}">${l}${(cur.sec||{})[k+'By']==='claude'?' (Claude’s draft)':''}</label><textarea id="sec-${k}" data-sec="${k}" rows="${k==='disc'?8:4}">${esc((cur.sec||{})[k]||'')}</textarea>`).join('')}
+    <div class="row"><button class="pri" data-a="drafdc" id="drafdc">Draft discussion and conclusion with Claude</button></div><p class="hint" id="dc-msg"></p>
+    <div id="dc-pastew" hidden><div class="row"><button class="pri" data-a="dcclip">Paste Claude’s draft</button></div></div>
+    <h3>Final report</h3><div class="row" style="margin-top:4px"><button class="pri" data-a="repview">View full report</button><button class="pri" data-a="repdocx">Word report (.docx)</button></div>
     <div class="row"><button data-a="copy" data-w="rep">Copy report text</button></div>
     <div class="row"><button data-a="copy" data-w="all">Copy everything</button><button data-a="copy" data-w="obs">Copy observations</button><button data-a="copy" data-w="log">Copy photo log</button></div>
     <div class="row"><button data-a="zip" id="zipb"${dl?'':' hidden'}>Save photos and text as zip</button></div>
@@ -654,12 +718,31 @@ function pending(){return(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.pho
 async function plainConvert(){const segs=pending();if(!segs.length){toast('No new notes to add');return}
   let n=0;for(const s of segs){if(!s.text.trim()&&!s.photos.length)continue;const o={...blankObs(),kind:'note',area:s.area||'',text:stop(s.text)||'Photographed.',photos:[...s.photos],id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1,custom:false};await S.put('obs',o);obs.push(o);s.done=true;n++}
   obs.sort(byOrd);await touch();closeSheet();tab='obs';render();toast(`${n} note${n>1?'s':''} added. Tap any one to tidy the wording.`)}
+const STYLE=`House style (Australian forensic structural engineering reports):
+- Australian English.  Two spaces after every full stop.  Short, direct sentences, one point per sentence.
+- No em dashes, no semicolons, minimal colons.  No bullet points inside paragraphs.
+- Do not use: "It is important to note", "It is worth noting", "Furthermore", "Moreover", "underscores", "highlights", "plays a critical role", "comprehensive", "robust", "multifaceted", "not only...but also".
+- Expressions that fit the style: "We observed that...", "We noted that...", "During our inspection...", "Having regard to the above...", "In our opinion...", "This is consistent with...", "We consider it likely that...".
+- Observations are physical facts only: element, location, orientation, extent and measurements.  No causes or opinions in observations.
+- Never invent facts, dimensions, dates, construction details, standards or mechanisms.  Match certainty to the evidence.
+- Reference photographs as "(Photograph 4)", "(Photographs 4 and 5)" or "(Photographs 4 to 6)" at the end of the sentence they support.`;
+const CHECK=`Before you reply, review your draft twice against this checklist (and against the imparta-report-writing skill if you have it), fixing every issue each time:
+1. Observations are physical facts only: element, location, orientation, extent, measurements.  No causes, opinions or severity ratings.
+2. Every fact traces to what the engineer said, a reading, or what is visible in a photograph.  Nothing invented.  Claude's own items are marked as Claude's.
+3. Photograph references are correct and at the end of the sentence they support.
+4. The discussion develops the opinion one point per paragraph, relates mechanisms to the observed pattern, considers alternatives, and says what further information is needed where the evidence is not enough.
+5. Certainty matches the evidence.  No certification, safety clearance or compliance statements.
+6. The conclusion answers the instructions, or summarises the findings if none are given, and adds nothing new.
+7. Australian English, two spaces after every full stop, no em dashes, no semicolons, none of the banned phrases.
+Return only the final, reviewed version.`;
 const PROMPT=`You are helping an experienced forensic structural engineer in Australia turn notes dictated during a building site inspection into the Observations section of a report.
 
 Each segment below gives the room or elevation he was in, what he said (speech recognition, so expect missing punctuation and the odd misheard word), and the photograph numbers taken there.
 
 Rules:
-- Write each observation as a plain physical statement in the past tense, in Australian English, for example: "A diagonal crack was observed in the plasterboard wall lining above the bedroom door head."  Use metric units with a space, for example 1.5 mm.
+- Write each observation as a plain physical statement in the past tense, location first where it reads naturally, for example: "We observed a diagonal crack in the plasterboard wall lining above the door head on the north wall."  Use metric units with a space, for example 1.5 mm.
+
+${STYLE}
 - Record only what he said he saw or measured.  Do not add causes, mechanisms, opinions, severity ratings, recommendations or anything he did not say.  Do not invent or estimate dimensions.  If he gave a cause or opinion, leave it out of the text.
 - One observation per distinct item.  Leave out filler, room announcements and words addressed to the app.
 - Keep the room given for the segment unless he clearly named a different room in what he said.  Where he named a wall or position (for example north wall, ceiling), put it in position.
@@ -668,6 +751,8 @@ Rules:
 - source: "engineer" for things he said.  Also add separate observations with source "claude" for anything clearly visible in the photographs that he did not mention, such as cracking, staining, spalling or displacement.  For these, describe only what is visible, say that it "appeared", give no dimensions and no causes, and reference the photograph.
 - photo_checks: one entry per photograph shown.  matches is true only if the image clearly shows the thing he was describing at that moment (for a room announcement, a general view of that room or elevation is a match; for a frame from the video, true only if it clearly shows a building element or defect worth recording and is not a near-duplicate of another kept photograph).  It is false if it is blurred, mostly floor or ceiling by accident, a different element, or does not show the item.  caption is a short factual caption in the past tense style of a report photograph log, for example "View of the diagonal crack above the door head.", describing only what is visible and consistent with what he said.
 - photos (in each observation): only the photograph numbers whose matches is true and that show this item.  Use [] if none.
+
+${CHECK}
 
 Return {"photo_checks": [...], "observations": [...]}, observations one object per observation, in walking order, for example:
 {"photo_checks":[{"photo":3,"matches":true,"caption":"View of the diagonal crack above the door head."}],"observations":[{"area":"Bedroom 2","kind":"crack","element":"plasterboard wall lining","position":"above the door head","orientation":"diagonal","width_mm":"1.5","length_mm":"600","offset_mm":"","text":"A diagonal crack was observed in the plasterboard wall lining above the door head.  The crack measured up to 1.5 mm wide and approximately 600 mm long.","photos":[3],"source":"engineer"}]}
@@ -707,15 +792,29 @@ const CHAT_PROMPT=`I am a forensic structural engineer in Australia. Below are n
 
 Please:
 1. Look at every photograph. Keep a photograph if it clearly shows what I was describing when it was taken, or, for a video frame, if it clearly shows a building element or defect worth recording. Drop it if it is blurred, accidental, a duplicate, or shows nothing useful. Give each kept photograph a short factual report caption.
-2. Write the Observations as plain physical statements in the past tense, in Australian English, with metric units (for example 1.5 mm) and two spaces after each full stop. Record only what I said I saw or measured, without causes, opinions, severity ratings, recommendations or dimensions I didn't give.
+2. Write the Observations as plain physical statements in the past tense, for example "We observed a diagonal crack in the plasterboard wall lining above the door head.", with metric units (for example 1.5 mm). Record only what I said I saw or measured, without causes, opinions, severity ratings, recommendations or dimensions I didn't give.
+
+${STYLE}
 3. Separately, list anything clearly visible in the photographs that I did not mention, such as cracking, staining, spalling or displacement. Describe only what is visible, say that it "appeared", give no dimensions and no causes.
+
+4. Then give your own expert assessment as a draft DISCUSSION for my review: develop it progressively, one point per paragraph.  For each group of damage, explain the mechanisms that could produce what is seen (for example foundation or footing movement, reactive soil, shrinkage, thermal movement, moisture or drainage, impact, storm, fire or water effects, deterioration or construction defects, whichever fit the element), relate them to what is visible and what I said, consider alternatives, and say what further investigation would confirm it.  Do not overstate.  Then a short CONCLUSION.
+
+If you have my imparta-report-writing skill, use it for style.
+
+${CHECK}
 
 Reply in exactly this format, with nothing else, so my app can read it:
 PHOTO 4 | KEEP | View of the diagonal crack above the door head.
 PHOTO 5 | DROP | Ceiling, nothing of note.
 ROOM: Bedroom 2
-ENGINEER: A diagonal crack was observed in the plasterboard wall lining above the door head (Photograph 4).
+ENGINEER: We observed a diagonal crack in the plasterboard wall lining above the door head (Photograph 4).
 CLAUDE: The skirting below the window appeared to be displaced (Photograph 6).
+DISCUSSION:
+<paragraph>
+
+<paragraph>
+CONCLUSION:
+<paragraph>
 
 Notes:
 `;
@@ -730,7 +829,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&awaitRepl
 addEventListener('focus',()=>{if(awaitReply&&shKind==='walk')setTimeout(()=>readClaudeReply(true),600)});
 function refNums(t){const out=[];const re=/Photographs?\s+([\d][\d\s,]*(?:(?:and|to|&)\s*\d+)?)/gi;let m;while((m=re.exec(t))){const g=m[1];const r=g.match(/(\d+)\s*to\s*(\d+)/i);if(r){for(let i=+r[1];i<=+r[2]&&i-+r[1]<60;i++)out.push(i)}else(g.match(/\d+/g)||[]).forEach(x=>out.push(+x))}return out}
 function parseChatReply(txt){const checks=[],obsOut=[];let room='';
-  for(let line of String(txt||'').split(/\r?\n/)){line=line.replace(/^[\s>*\-•]+/,'').replace(/\*\*/g,'').trim();if(!line)continue;
+  for(let line of String(txt||'').split(/\r?\n/)){if(/^\s*#*\s*(?:\*\*)?DISCUSSION\s*:?/i.test(line))break;line=line.replace(/^[\s>*\-•]+/,'').replace(/\*\*/g,'').trim();if(!line)continue;
     let m=line.match(/^PHOTO(?:GRAPH)?\s*(\d+)\s*\|\s*(KEEP|DROP)\s*\|\s*(.*)$/i);if(m){checks.push({photo:+m[1],matches:m[2].toUpperCase()==='KEEP',caption:m[3].trim()});continue}
     m=line.match(/^ROOM\s*:\s*(.+)$/i);if(m){room=m[1].trim();continue}
     m=line.match(/^(ENGINEER|CLAUDE)\s*:\s*(.+)$/i);if(m){const raw=m[2].trim();const nums=refNums(raw);const text=raw.replace(/\s*\((?:Photographs?\s[^)]*)\)\s*\.?\s*$/i,'').replace(/\s*\.$/,'')+'.';
@@ -738,9 +837,9 @@ function parseChatReply(txt){const checks=[],obsOut=[];let room='';
   return{photo_checks:checks,observations:obsOut}}
 async function useChatReply(){const t=$('#wk-paste'),segs=pending();if(!t||!t.value.trim()){toast('Paste Claude\u2019s reply first');return}
   const res=parseChatReply(t.value);if(!res.observations.length&&!res.photo_checks.length){$('#wk-msg').textContent='That reply isn\u2019t in the format the app reads.  Ask Claude to "reply in the PHOTO / ROOM / ENGINEER / CLAUDE format", then paste it again.';return}
-  awaitReply=false;showReview(res,segs)}
+  awaitReply=false;if(/DISCUSSION\s*:?/i.test(t.value)&&/CONCLUSION\s*:?/i.test(t.value))applyDc(t.value);showReview(res,segs)}
 async function shareToClaude(auto){const segs=pending();if(!segs.length){if(!auto)toast('No new notes to send');return false}
-  let text=CHAT_PROMPT;const files=[];
+  let text=CHAT_PROMPT;const files=[];const S2=cur.sec||{};if(paras(S2.inst).length)text+=`Instructions: ${paras(S2.inst).join('  ')}\n`;if(paras(S2.hist).length)text+=`Salient history: ${paras(S2.hist).join('  ')}\n`;
   for(const s of segs){text+=`\n${s.area||'Room not stated'}: ${s.text.trim()||'(photos only)'}`;
     for(const id of s.photos){const p=photos.find(x=>x.id===id);if(!p)continue;const n=num(id);text+=p.overview?`\n  Photograph ${n}: key overview photograph of the ${(p.area||'property').toLowerCase()}`:p.scan?`\n  Photograph ${n}: frame from the video`:`\n  Photograph ${n}, taken while I said: "${(p.said||p.caption||'').slice(0,300)}"`;
       if(files.length<20){try{const r=await S.get('full',id);const b=r&&r.blob||p.thumb;files.push(new File([b],`Photograph ${n}.jpg`,{type:'image/jpeg'}))}catch(e){}}}}
@@ -767,7 +866,8 @@ async function addProposals(){if(!props)return;const keep=props.filter((o,i)=>sh
   (cur.walk||[]).forEach(s=>{s.photos=s.photos.filter(id=>!drop.has(id))});keep.forEach(o=>{o.photos=o.photos.filter(id=>!drop.has(id))});photoChecks=null;
   for(const p of keep){const o={...blankObs(),...p,id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1};o.custom=o.kind==='crack'?o.text.trim()!==crackSentence(o).trim():false;await S.put('obs',o);obs.push(o)}
   (cur.walk||[]).forEach(s=>{if(propSegs.includes(s.id))s.done=true});props=null;obs.sort(byOrd);await touch();closeSheet();tab='obs';render();
-  toast(`${keep.length} observation${keep.length===1?'':'s'} added${drop.size?`, ${drop.size} photo${drop.size>1?'s':''} removed`:''}`)}
+  toast(`${keep.length} observation${keep.length===1?'':'s'} added${drop.size?`, ${drop.size} photo${drop.size>1?'s':''} removed`:''}`);
+  if(claudeKey()&&keep.length){tab='report';render();const b=$('#drafdc');if(b)draftDC(b)}}
 
 /* ---------- standalone: speech, address, settings, Claude ---------- */
 let installEvt=null,inGeo=null,sugs=[],sugTimer=null,sugCtl=null;
@@ -822,6 +922,12 @@ const OBS_SCHEMA={type:'object',additionalProperties:false,required:['photo_chec
   properties:{source:{type:'string',enum:['engineer','claude']},area:{type:'string'},kind:{type:'string',enum:['crack','note']},element:{type:'string'},position:{type:'string'},orientation:{type:'string',enum:['vertical','horizontal','diagonal','stepped','curved','irregular','']},
     width_mm:{type:'string'},length_mm:{type:'string'},offset_mm:{type:'string'},text:{type:'string'},photos:{type:'array',items:{type:'integer'}}}}}}};
 let sdkP=null;
+async function claudeText(prompt){const key=claudeKey();if(!key)throw{code:'auth'};
+  let Anthropic;try{Anthropic=(window.__anthropicSdk||await(sdkP=sdkP||import('https://esm.sh/@anthropic-ai/sdk@1.20.0'))).default}catch(e){sdkP=null;throw{code:'net'}}
+  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
+  const base={model:'claude-opus-5-6',max_tokens:16000,output_config:{effort:'high'},messages:[{role:'user',content:prompt}]};let r;
+  try{try{r=await client.beta.messages.create({...base,betas:['server-side-fallback-2026-07-01'],fallbacks:'default'})}catch(e){if(e instanceof Anthropic.BadRequestError)r=await client.messages.create(base);else throw e}}catch(e){throw{code:'error'}}
+  if(r.stop_reason!=='end_turn')throw{code:'error'};return r.content.filter(b=>b.type==='text').map(b=>b.text).join('')}
 async function claudeJSON(prompt){const key=claudeKey();if(!key)throw{code:'auth'};
   let Anthropic;try{Anthropic=(window.__anthropicSdk||await(sdkP=sdkP||import('https://esm.sh/@anthropic-ai/sdk@1.20.0'))).default}catch(e){sdkP=null;throw{code:'net'}}
   const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
@@ -872,7 +978,7 @@ const A={
   obpick:b=>{const id=b.dataset.id,i=od.photos.indexOf(id);if(i<0)od.photos.push(id);else od.photos.splice(i,1);b.setAttribute('aria-pressed',i<0);od.dirty=true;syncObs()},
   omove:b=>moveObs(+b.dataset.d),odel:delObs,
   copy:b=>{const w=b.dataset.w;copyText(w==='rep'?reportText():w==='obs'?obsText():w==='log'?logText():fullText(),w==='obs'?'Observations':w==='log'?'Photo log':'Report text')},
-  repview:()=>openReport(),repdocx:b=>wordReport(b),repprint:()=>{try{window.print()}catch(e){toast('Printing is not available here')}},
+  repview:()=>openReport(),drafdc:b=>draftDC(b),dcclip:()=>readDcReply(false),repdocx:b=>wordReport(b),repprint:()=>{try{window.print()}catch(e){toast('Printing is not available here')}},
   zip:saveZip,mic:b=>toggleMic(b.dataset.for),micstop:()=>dict?.stop().catch(()=>{}),
   locate:()=>locate(),pick:b=>pickSug(+b.dataset.i),settings:()=>openSettings(),savekey:()=>saveKey(),delkey:()=>{try{localStorage.removeItem(KEYNAME)}catch(e){}sampleFn=null;openSettings();toast('Claude key removed from this phone')},
   install:async()=>{const ev=installEvt;installEvt=null;if(ev){ev.prompt();try{await ev.userChoice}catch(e){}}render()},
@@ -890,6 +996,7 @@ const A={
   undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
+main.addEventListener('input',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.sec;if(!k||!cur)return;cur.sec=cur.sec||{};cur.sec[k]=e.target.value;if(cur.sec[k+'By']==='claude'&&e.target.value.trim())cur.sec[k+'By']='edited';saveWalk()});
 sh.addEventListener('input',e=>{if(shKind==='photo')photoInput();else if(shKind==='obs')obsInput(e);else if(shKind==='walk')walkInput(e);else if(shKind==='insp'&&e.target.id==='in-addr')addrInput()});
 $('#cam').addEventListener('change',e=>{const f=e.target.files;addFiles(f,true).finally(()=>{e.target.value=''})});
 $('#gal').addEventListener('change',e=>{const f=e.target.files;addFiles(f,false).finally(()=>{e.target.value=''})});

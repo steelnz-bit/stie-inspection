@@ -73,6 +73,7 @@ p{margin:8px 0}
 .rec{position:absolute;top:10px;right:10px;background:#d92d20;color:#fff;font-weight:800;font-size:14px;border-radius:6px;padding:2px 8px}
 .rec[hidden]{display:none}
 .mini2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mini2 img{width:64px;height:48px;object-fit:cover;border-radius:6px}
+.warnb{background:#fff4d6;color:#5a4300;border:1px solid #e0b84a;border-radius:10px;padding:10px 12px;font-weight:600}
 .pchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.pchk label{margin:0;position:relative;display:block;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);color:var(--ink);font-weight:400;font-size:13px;line-height:1.3}.pchk img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.pchk input{position:absolute;top:6px;right:6px;width:26px;height:26px;min-height:0;accent-color:var(--mark)}.pchk span{display:block;padding:6px 8px}.pchk .bad{color:var(--danger);font-weight:600}
 .camtag{position:absolute;top:10px;left:10px;right:10px;color:#fff;font-weight:600;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
 input.big{font-size:20px;font-weight:800}
@@ -262,7 +263,7 @@ function reportData(){const c=cur,S2=c.sec||{},secs=[];
   const kp=photos.findIndex(p=>p.overview)+1;
   const intro=[`We inspected the property at ${c.addr||'the property'} on ${fmtDate(c.date)}${c.by?'.  The inspection was carried out by '+c.by:''}.`,c.wx?`The weather at the time of the inspection was ${c.wx.replace(/\.$/,'').replace(/^./,m=>m.toLowerCase())}.`:'',
     photos.length?'Photographs taken during the inspection are presented in Appendix A.':'',
-    kp?`A general view of the ${(photos[kp-1].area||'property').replace(/^./,m=>m.toLowerCase())} is shown in Photograph ${kp}, and the observations below are described by room and elevation.`:'',
+    kp?`A general view of the ${(!photos[kp-1].area||photos[kp-1].area==='Overview'?'property':photos[kp-1].area).replace(/^./,m=>m.toLowerCase())} is shown in Photograph ${kp}, and the observations below are described by area and element.`:'',
     (c.meas||[]).length?'Measurements taken during the inspection are summarised in Table 1.':''].filter(Boolean).join('  ');
   const groupsOut=[];let n=1;const introNo=`3.${n++}`;
   groups().forEach((list,a)=>{groupsOut.push({room:a,paras:list.map(o=>({no:`3.${n++}`,text:tidy(stop(addRefs(o.text,refsFor(o)))),claude:o.by==='claude'}))})});
@@ -282,9 +283,14 @@ function reportText(){const d=reportData(),L=['STRUCTURAL INSPECTION REPORT','']
   if(d.photos.length){L.push('','APPENDIX A  PHOTOGRAPHS','');d.photos.forEach(p=>L.push(`Photograph ${p.n}: ${p.cap}`))}
   if(d.transcript.length){L.push('','APPENDIX B  SITE NOTES (TRANSCRIPT)','');d.transcript.forEach(x=>L.push(`${x.t}  ${x.room?x.room+': ':''}${x.text}`))}
   return L.join('\n').trim()+'\n'}
-async function openReport(){const d=reportData();
+function claudeWarn(){const n=pending().length,sc=cur.sec||{};
+  if(n)return`Claude\u2019s write-up has not been received for ${n} set${n>1?'s':''} of your notes, so the report below is incomplete.  Open Walk and talk, tap Send to Claude, then copy Claude\u2019s reply and come back.`;
+  if(!obs.length)return'There are no observations yet, so the report below is incomplete.';
+  if(!paras(sc.disc).length||!paras(sc.conc).length)return'The Discussion and Conclusion have not been drafted yet.  Tap Draft discussion and conclusion with Claude in the Report tab.';
+  return''}
+async function openReport(){const d=reportData();const cw=claudeWarn();
   sheet(`<div class="sh-h"><button class="ghost" data-a="close">Close</button><b>Report</b><button class="pri" data-a="repprint">Print or PDF</button></div><div class="sh-b">
-  <p class="hint noprint">This is your report draft.  Sections 1, 2, 4 and 5 are for your own engineering input.  Paragraphs marked as noted by Claude come from the video and need checking against what you saw.  Use Print or PDF, then Save as PDF, or get the Word version from the Report tab.</p>
+  ${cw?`<p class="warnb noprint">${esc(cw)}</p>`:''}<p class="hint noprint">This is your report draft.  Sections 1, 2, 4 and 5 are for your own engineering input.  Paragraphs marked as noted by Claude come from the video and need checking against what you saw.  Use Print or PDF, then Save as PDF, or get the Word version from the Report tab.</p>
   <article class="rep"><h1>Structural inspection report</h1><table class="hd">${d.head.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>
   ${d.secs.map(s=>`<h2>${s.no}&nbsp;&nbsp;${esc(s.title)}</h2>${s.draft?'<p class="cl"><i>[Draft prepared by Claude for the engineer’s review.]</i></p>':''}${(s.paras||[]).map((t,i)=>`<p class="np"><span>${s.no}.${i+1}</span><span>${esc(t)}</span></p>`).join('')}${s.intro?`<p class="np"><span>${s.intro.no}</span><span>${esc(s.intro.text)}</span></p>${s.groups.map(g=>`<h4>${esc(g.room)}</h4>${g.paras.map(p=>`<p class="np"><span>${p.no}</span><span>${esc(p.text)}${p.claude?' <i class="cl">[Noted by Claude from the video; to be verified.]</i>':''}</span></p>`).join('')}`).join('')}${d.meas.length?`<h4>Table 1: Measurements</h4><div class="scroll"><table class="hd" border="1" cellpadding="4" style="border-collapse:collapse"><tr><td><b>Location</b></td><td><b>Measurement</b></td><td><b>Reading</b></td><td><b>Note</b></td></tr>${d.meas.map(m=>`<tr><td>${esc((m.area||'General')+(m.spot?', '+m.spot:''))}</td><td>${esc(MT[m.type].label)}</td><td>${esc(m.value+' '+MT[m.type].unit)}</td><td>${esc(m.note||'')}</td></tr>`).join('')}</table></div>`:''}`:''}`).join('')}
   ${d.photos.length?`<h2>Appendix A&nbsp;&nbsp;Photographs</h2><div class="ph">${d.photos.map(p=>`<figure><img data-full="${p.id}" alt="Photograph ${p.n}"><figcaption><b>Photograph ${p.n}:</b> ${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''}
@@ -294,7 +300,7 @@ async function openReport(){const d=reportData();
 let docxP=null;
 const blobBuf=b=>b.arrayBuffer?b.arrayBuffer():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(b)});
 const loadDocx=()=>window.docx?Promise.resolve():(docxP=docxP||new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/docx@9.5.1/dist/index.iife.js';s.onload=res;s.onerror=()=>{docxP=null;rej(new Error('load'))};document.head.append(s)}));
-async function wordReport(btn){if(btn){btn.disabled=true;btn.textContent='Building report…'}
+async function wordReport(btn){{const cw=claudeWarn();if(cw)toast(cw)}if(btn){btn.disabled=true;btn.textContent='Building report…'}
   try{await loadDocx()}catch(e){}
   if(!window.docx){toast('The Word report needs a signal to build the first time.  Use View full report for now.');render();return}
   const D=window.docx,d=reportData(),F='Arial';
@@ -322,7 +328,8 @@ async function wordReport(btn){if(btn){btn.disabled=true;btn.textContent='Buildi
 /* ---------- Claude drafts the discussion and conclusion ---------- */
 let awaitDc=false;
 function dcPrompt(){const c=cur,S2=c.sec||{};const d=reportData();const L=[];
-  L.push(`You are a senior forensic structural engineer in Australia, experienced in insurance investigations.  Draft the DISCUSSION and CONCLUSION sections of an inspection report, using only the information below.
+  L.push(`${MARK}
+You are a senior forensic structural engineer in Australia, experienced in insurance investigations.  Draft the DISCUSSION and CONCLUSION sections of an inspection report, using only the information below.
 
 ${STYLE}
 
@@ -357,10 +364,10 @@ INFORMATION:`);
   if(d.photos.length){L.push('','Photograph log:');d.photos.forEach(p=>L.push(`Photograph ${p.n}: ${p.cap}`))}
   if(d.transcript.length){L.push('','Engineer\u2019s site notes (speech recognition):');d.transcript.slice(-80).forEach(x=>L.push(`${x.room?x.room+': ':''}${x.text}`))}
   return L.join('\n')}
-function applyDc(t){const m=String(t||'').replace(/\*\*/g,'').match(/DISCUSSION\s*:?\s*\n([\s\S]*?)\n\s*#*\s*CONCLUSION\s*:?\s*\n([\s\S]*)$/i);if(!m)return false;
+function applyDc(t){if(isEcho(t))return false;const m=String(t||'').replace(/\*\*/g,'').match(/DISCUSSION\s*:?\s*\n([\s\S]*?)\n\s*#*\s*CONCLUSION\s*:?\s*\n([\s\S]*)$/i);if(!m)return false;
   cur.sec=cur.sec||{};cur.sec.disc=paras(m[1]).join('\n\n');cur.sec.conc=paras(m[2]).join('\n\n');cur.sec.discBy='claude';cur.sec.concBy='claude';awaitDc=false;saveWalk(true);if(!sh.classList.contains('on')){tab='report';render()}toast('Claude\u2019s discussion and conclusion added.  Review and edit them.');return true}
 async function readDcReply(auto){let t='';try{t=await navigator.clipboard.readText()}catch(e){if(!auto)toast('The phone did not allow reading the clipboard.  Paste Claude\u2019s reply into the Discussion box instead.');return}
-  if(!/DISCUSSION\s*:?/i.test(t)||!/CONCLUSION\s*:?/i.test(t)){if(!auto)toast('The copied text is not Claude\u2019s draft yet.  Tap Copy under Claude\u2019s reply, then try again.');return}
+  if(isEcho(t)||!/DISCUSSION\s*:?/i.test(t)||!/CONCLUSION\s*:?/i.test(t)){if(!auto)toast('The copied text is not Claude\u2019s draft yet.  Tap Copy under Claude\u2019s reply, then try again.');return}
   applyDc(t)}
 async function draftDC(btn){if(!obs.length){toast('Add observations first');return}const msg=$('#dc-msg'),prompt=dcPrompt();
   if(claudeKey()){btn.disabled=true;msg.textContent='Claude is drafting the discussion and conclusion.  This can take a minute.';
@@ -391,7 +398,7 @@ function renderInsp(){
   if(tab==='photos')body=chromeHint()+(photos.length?`<div class="grid">${photos.map((p,i)=>`<button class="pc" data-a="photo" data-id="${p.id}"><img src="${thumb(p)}" alt="Photograph ${i+1}"><span class="no">${i+1}</span><span class="cap"><b>${esc(p.area.trim()||'No area')}</b><i>${esc(p.caption)}</i></span></button>`).join('')}</div>`:'<div class="empty">No photos yet. Tap Photo, or Walk and talk to take photos while you describe each room. Each photo is numbered in the order taken.</div>');
   else if(tab==='obs'){const g=groups();body=obs.length?[...g].map(([a,list])=>`<h3>${esc(a)}</h3>${list.map(o=>{const ch=o.kind==='crack'?[o.orient,o.w.trim()&&o.w.trim()+' mm wide',o.l.trim()&&o.l.trim()+' mm long',o.off.trim()&&o.off.trim()+' mm offset'].filter(Boolean):[];const ps=(o.photos||[]).map(id=>photos.find(p=>p.id===id)).filter(Boolean);
     return`<button class="ob" data-a="ob" data-id="${o.id}">${o.by==='claude'?'<span class="chips"><span>Claude, from video: check on site</span></span>':''}${o.kind==='crack'?`<span class="chips"><span>Crack</span>${ch.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:''}${esc(capF(tidy(o.text)))}${ps.length?`<span class="refs">${esc(refsFor(o))}</span><span class="mini">${ps.slice(0,5).map(p=>`<img src="${thumb(p)}" alt="">`).join('')}</span>`:''}</button>`}).join('')}`).join(''):'<div class="empty">No observations yet. Tap Observation to log a crack or anything else you see.</div>'}
-  else body=`<h3>Your sections</h3><p class="hint">Fill in what you know.  Claude can draft the Discussion and Conclusion from your observations, readings and photographs.  Separate paragraphs with a blank line.</p>
+  else body=`${claudeWarn()?`<p class="warnb">${esc(claudeWarn())}</p>`:''}<h3>Your sections</h3><p class="hint">Fill in what you know.  Claude can draft the Discussion and Conclusion from your observations, readings and photographs.  Separate paragraphs with a blank line.</p>
     ${[['inst','1  Instructions'],['hist','2  Salient history'],['disc','4  Discussion'],['conc','5  Conclusion']].map(([k,l])=>`<label for="sec-${k}">${l}${(cur.sec||{})[k+'By']==='claude'?' (Claude’s draft)':''}</label><textarea id="sec-${k}" data-sec="${k}" rows="${k==='disc'?8:4}">${esc((cur.sec||{})[k]||'')}</textarea>`).join('')}
     <div class="row"><button class="pri" data-a="drafdc" id="drafdc">Draft discussion and conclusion with Claude</button></div><p class="hint" id="dc-msg"></p>
     <div id="dc-pastew" hidden><div class="row"><button class="pri" data-a="dcclip">Paste Claude’s draft</button></div></div>
@@ -415,10 +422,18 @@ async function loadList(){
   for(const i of all){i.np=await S.count('photos',i.id);i.no=await S.count('obs',i.id)}
   insps=all.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0));
 }
+const ECHO_OBS=/plasterboard wall lining above the door head|skirting below the window appeared to be displaced/i,ECHO_CAP=/^View of the diagonal crack above the door head\.?$/i;
+async function repairEcho(){if(!cur||cur.echoFixed)return;let n=0;
+  for(const o of obs.slice())if(ECHO_OBS.test(o.text||'')){await S.del('obs',o.id);obs.splice(obs.indexOf(o),1);n++}
+  for(const p of photos)if(isCmd(p.caption)){p.caption='';await S.put('photos',p)}
+  for(const p of photos)if(ECHO_CAP.test(p.caption||'')){p.caption=p.said?stop(cap1(p.said.slice(0,160))):'';await S.put('photos',p);n++}
+  const sc=cur.sec||{};['disc','conc','inst','hist'].forEach(k=>{if(isEcho(sc[k])||/Develop the opinion progressively|review your draft twice/i.test(sc[k]||'')){sc[k]='';sc[k+'By']='';n++}});
+  if(n)(cur.walk||[]).forEach(s=>{s.done=false});cur.echoFixed=true;await touch();if(n)toast('Removed text that came from the app\u2019s own request.  Your notes are ready to send to Claude again.')}
 async function openInsp(id){
   urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();
   cur=insps.find(i=>i.id===id)||await S.get('insp',id);if(!cur){render();return}
   photos=(await S.by('photos',id)).sort(byOrd);obs=(await S.by('obs',id)).sort(byOrd);
+  if(!cur.sample)await repairEcho();
   render();scrollTo(0,0);
 }
 async function goHome(){cur=null;photos=[];obs=[];homeTabsOff();await loadList();render();scrollTo(0,0);estimate()}
@@ -586,6 +601,8 @@ const ROOMS=[
 function matchRoom(s){for(const[re,f]of ROOMS){const m=s.match(re);if(m)return{room:typeof f==='function'?f(m):f,len:m[0].length}}return null}
 const TRIG=/(?:^|[\s.,;:!?])(?:(?:ok(?:ay)?|right|so|now|and)[,\s]+)*(?:this is(?: now)?|here is|we(?:'re| are)(?: now)?(?: in| at| on)|i(?:'m| am)(?: now)?(?: in| at| on)|now (?:in|at|on)|(?:moving|going|heading|walking|stepping|coming)(?: back)? ?(?:in)?to|(?:entering|inside)|next (?:room|area|is)(?: is)?|(?:room|area|location) is|now the|let'?s (?:do|look at|check|go to)|start(?:ing)? (?:with|in|at|on))\s+/gi;
 function detectRoom(t){
+  {const g=t.match(/(?:^|[\s.,;:!?])(?:the\s+)?(?:location|area|element)\s+is\s+(?:the\s+|a\s+)?([a-z][a-z0-9 -]{2,40}?)(?:[.,;:!?]|$)/i)||t.match(/(?:^|[\s.,;:!?])(?:now\s+)?(?:looking at|inspecting|checking)\s+the\s+([a-z][a-z -]{2,30}?\b(?:wall|slab|footing|fence|deck|balcony|roof|garage|carport|driveway|path|stairs|pool|shed|retaining wall|elevation))\b/i);
+   if(g){const room=cap1(g[1].trim().replace(/\s+/g,' '));const i=t.indexOf(g[0]);return{before:t.slice(0,i).trim(),room,after:t.slice(i+g[0].length).replace(/^[\s,.;:!?-]+/,'').trim()}}}
   const whole=matchRoom(t.replace(/^[\s,.]+/,'').replace(/^(?:ok(?:ay)?|right|so|now)[,\s]+/i,''));
   if(whole&&!t.replace(/^[\s,.]+/,'').replace(/^(?:ok(?:ay)?|right|so|now)[,\s]+/i,'').slice(whole.len).replace(/[\s.,!?]/g,''))return{before:'',room:whole.room,after:''};
   TRIG.lastIndex=0;let m;
@@ -594,14 +611,17 @@ function detectRoom(t){
 }
 function currentSeg(){cur.walk=cur.walk||[];let s=cur.walk.at(-1);if(!s||s.done||(s.area||'')!==(walkRoom||'')){s={id:uid(),area:walkRoom||'',text:'',photos:[],at:Date.now()};cur.walk.push(s)}return s}
 function appendSeg(t){t=(t||'').trim();if(!t)return;const n=(cur.walk||[]).length,s=currentSeg(),prev=s.text.replace(/\s+$/,'');
-  s.text=prev?prev+(/[.!?]$/.test(prev)?' '+cap1(t):' '+t):cap1(t);saveWalk();
+  s.text=prev?prev+(/[.!?]$/.test(prev)?'  ':'.  ')+cap1(t):cap1(t);saveWalk();
   const ta=sh.querySelector(`textarea[data-seg="${s.id}"]`);if(ta&&cur.walk.length===n)ta.value=s.text;else renderWalkList()}
 function setRoom(r){walkRoom=r;walkSpot='';cur.lastArea=r;const i=$('#wk-room');if(i)i.value=r;tagCam();toast('Room: '+r)}
+const isCmd=t=>{t=String(t||'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  return!t||/^(?:ok(?:ay)?|right|so|going|um+|uh+|yes|yeah|no|alright|done|next|hmm+|and)$/.test(t)||/\b(?:prepare|write|make|generate|create|do|finish)\b.{0,15}\breport\b|\b(?:stop|start|pause)\s+(?:the\s+)?(?:recording|video)\b|\btake\s+a\s+(?:photo|picture)\b|\bsend\s+(?:it\s+)?to\s+claude\b/.test(t)};
 function walkPhrase(raw){let t=(raw||'').trim();if(!t||!cur)return;const whole=t,before=walkRoom;let roomOnly=false;
   for(let k=0;k<4;k++){const r=detectRoom(t);if(!r)break;appendSeg(r.before);setRoom(r.room);t=r.after;if(!t){roomOnly=true;break}}
   const spot=findSpot(whole);if(spot)walkSpot=spot;else if(roomOnly||walkRoom!==before)walkSpot='';
   findReadings(whole).forEach(r=>{addReading(r,walkRoom,walkSpot,'',Date.now());toast(`${MT[r.type].label} ${r.value} ${MT[r.type].unit} recorded`)});
   cur.transcript=cur.transcript||[];cur.transcript.push({t:Date.now(),room:walkRoom||'',spot:walkSpot||'',text:whole});saveWalk();const tc=$('#wk-tc');if(tc)tc.textContent=`Transcript: ${cur.transcript.length} phrase${cur.transcript.length>1?'s':''} kept in full.`;
+  if(t&&isCmd(t))return;
   appendSeg(t);
   if(recOn&&autoOn())autoCapture(roomOnly?'General view of '+walkRoom:whole,roomOnly||walkRoom!==before&&!t)}
 function saveWalk(now){clearTimeout(wTimer);if(now){touch();return}wTimer=setTimeout(()=>touch(),600)}
@@ -642,8 +662,7 @@ function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.
 function syncOver(){const h=$('#wk-ovh'),k=photos.find(p=>p.overview);if(h)h.textContent=k?`Key overview: Photograph ${num(k.id)} (${k.area||'property'}).  Everything you record is referenced to it in the report.`:'Start with an overview photo of the house, for example from the rear, then go inside.  The report uses it as the key photograph.';
   const b=$('#wk-over');if(b)b.innerHTML=ICON.cam+(k?'New overview':'Overview photo')}
 async function takeOverview(){if(!stream)await camOn();if(!stream){toast('Use Phone camera, then mark the photo as the overview');return}
-  if(!walkRoom||!/elevation|site|yard/i.test(walkRoom)){setRoom(walkRoom&&/elevation/i.test(walkRoom)?walkRoom:'Rear elevation')}
-  await shoot();const p=photos.at(-1);if(!p)return;photos.forEach(x=>{if(x.overview&&x!==p){x.overview=false;S.put('photos',x)}});p.overview=true;p.caption='General view of the '+(p.area||'property').toLowerCase()+'.';await S.put('photos',p);syncOver();render();toast(`Photograph ${num(p.id)} set as the key overview`)}
+  await shoot();const p=photos.at(-1);if(!p)return;if(!walkRoom)p.area='Overview';photos.forEach(x=>{if(x.overview&&x!==p){x.overview=false;S.put('photos',x)}});p.overview=true;p.caption=p.area&&p.area!=='Overview'?'General view of the '+p.area.toLowerCase()+'.':'General view of the property.';await S.put('photos',p);syncOver();render();toast(`Photograph ${num(p.id)} set as the key overview`)}
 async function camOn(){const v=$('#wk-vid');try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}},audio:false});
     if(shKind!=='walk'||!$('#wk-vid')){camOff();return}v.srcObject=stream;v.hidden=false;await v.play().catch(()=>{});$('#wk-camon').hidden=true;$('#wk-shoot').hidden=false;tagCam()}
   catch(e){camOff();const c=$('#wk-cam');if(c)c.hidden=true;toast(e&&e.name==='NotFoundError'?'No camera found. Use Phone camera instead.':'Camera blocked. Allow the camera for this site in Chrome settings, or use Phone camera.')}}
@@ -718,6 +737,8 @@ function pending(){return(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.pho
 async function plainConvert(){const segs=pending();if(!segs.length){toast('No new notes to add');return}
   let n=0;for(const s of segs){if(!s.text.trim()&&!s.photos.length)continue;const o={...blankObs(),kind:'note',area:s.area||'',text:stop(s.text)||'Photographed.',photos:[...s.photos],id:uid(),inspId:cur.id,at:Date.now(),ord:Math.max(0,...obs.map(x=>x.ord))+1,custom:false};await S.put('obs',o);obs.push(o);s.done=true;n++}
   obs.sort(byOrd);await touch();closeSheet();tab='obs';render();toast(`${n} note${n>1?'s':''} added. Tap any one to tidy the wording.`)}
+const MARK='[Request from the site inspection app]';
+const isEcho=t=>{t=String(t||'');return t.includes(MARK)||/Reply in exactly this format/i.test(t)||/<paragraph>|<caption>|<observation/i.test(t)};
 const STYLE=`House style (Australian forensic structural engineering reports):
 - Australian English.  Two spaces after every full stop.  Short, direct sentences, one point per sentence.
 - No em dashes, no semicolons, minimal colons.  No bullet points inside paragraphs.
@@ -740,22 +761,24 @@ const PROMPT=`You are helping an experienced forensic structural engineer in Aus
 Each segment below gives the room or elevation he was in, what he said (speech recognition, so expect missing punctuation and the odd misheard word), and the photograph numbers taken there.
 
 Rules:
-- Write each observation as a plain physical statement in the past tense, location first where it reads naturally, for example: "We observed a diagonal crack in the plasterboard wall lining above the door head on the north wall."  Use metric units with a space, for example 1.5 mm.
+- Write each observation as a plain physical statement in the past tense, location first where it reads naturally, in the form "We observed [what] in/on [which element] at [where]."  Use only words and facts from this inspection, never wording from these instructions.  Use metric units with a space, for example 1.5 mm.
 
 ${STYLE}
 - Record only what he said he saw or measured.  Do not add causes, mechanisms, opinions, severity ratings, recommendations or anything he did not say.  Do not invent or estimate dimensions.  If he gave a cause or opinion, leave it out of the text.
+- Cover every segment.  Each segment that describes something must give at least one observation, in walking order, so nothing he said is lost.  Use only these segments and photographs.
 - One observation per distinct item.  Leave out filler, room announcements and words addressed to the app.
 - Keep the room given for the segment unless he clearly named a different room in what he said.  Where he named a wall or position (for example north wall, ceiling), put it in position.
-- For cracks set kind "crack" and also fill element (e.g. "plasterboard wall lining"), position, orientation (one of vertical, horizontal, diagonal, stepped, curved, irregular, or ""), width_mm, length_mm and offset_mm as plain numbers in mm written as strings, or "" if not said.  Convert metres to mm.  For anything else set kind "note" and leave those fields "".
+- For cracks set kind "crack" and also fill element (the element he named, for example a wall, slab, sleeper, beam or lining), position, orientation (one of vertical, horizontal, diagonal, stepped, curved, irregular, or ""), width_mm, length_mm and offset_mm as plain numbers in mm written as strings, or "" if not said.  Convert metres to mm.  For anything else set kind "note" and leave those fields "".
 - Some segments include photographs, each shown as an image after a line giving its number and what he was saying when it was taken.  Some are frames taken every few seconds from his walkthrough video, marked "frame from the video".  Look at each one.
 - source: "engineer" for things he said.  Also add separate observations with source "claude" for anything clearly visible in the photographs that he did not mention, such as cracking, staining, spalling or displacement.  For these, describe only what is visible, say that it "appeared", give no dimensions and no causes, and reference the photograph.
-- photo_checks: one entry per photograph shown.  matches is true only if the image clearly shows the thing he was describing at that moment (for a room announcement, a general view of that room or elevation is a match; for a frame from the video, true only if it clearly shows a building element or defect worth recording and is not a near-duplicate of another kept photograph).  It is false if it is blurred, mostly floor or ceiling by accident, a different element, or does not show the item.  caption is a short factual caption in the past tense style of a report photograph log, for example "View of the diagonal crack above the door head.", describing only what is visible and consistent with what he said.
+- photo_checks: one entry per photograph shown.  matches is true only if the image clearly shows the thing he was describing at that moment (for a room announcement, a general view of that room or elevation is a match; for a frame from the video, true only if it clearly shows a building element or defect worth recording and is not a near-duplicate of another kept photograph).  It is false if it is blurred, mostly floor or ceiling by accident, a different element, or does not show the item.  caption is a short factual caption in the past tense style of a report photograph log, in the form "View of [what is shown].", describing only what is visible and consistent with what he said.
 - photos (in each observation): only the photograph numbers whose matches is true and that show this item.  Use [] if none.
 
 ${CHECK}
 
 Return {"photo_checks": [...], "observations": [...]}, observations one object per observation, in walking order, for example:
-{"photo_checks":[{"photo":3,"matches":true,"caption":"View of the diagonal crack above the door head."}],"observations":[{"area":"Bedroom 2","kind":"crack","element":"plasterboard wall lining","position":"above the door head","orientation":"diagonal","width_mm":"1.5","length_mm":"600","offset_mm":"","text":"A diagonal crack was observed in the plasterboard wall lining above the door head.  The crack measured up to 1.5 mm wide and approximately 600 mm long.","photos":[3],"source":"engineer"}]}
+{"photo_checks":[{"photo":<number>,"matches":true,"caption":"View of [what is shown]."}],"observations":[{"area":"<the room, elevation or element of that segment>","kind":"crack","element":"<element he named>","position":"<where he said>","orientation":"<orientation>","width_mm":"<mm he said>","length_mm":"","offset_mm":"","text":"We observed [what he described].","photos":[<number>],"source":"engineer"}]}
+These are placeholders only.  Never copy them.
 
 Segments:
 `;
@@ -781,18 +804,26 @@ function showReview(res,segs){const msg=$('#wk-msg');const checks=new Map(),all=
     props=all.slice(0,80).map(p=>{p=p||{};const kind=p.kind==='crack'?'crack':'note',o=str(p.orientation).toLowerCase();
       return{by:p.source==='claude'?'claude':'',kind,area:str(p.area),el:str(p.element),pos:str(p.position),orient:ORIENT.includes(o)?o:'',w:mm(p.width_mm),l:mm(p.length_mm),off:mm(p.offset_mm),text:str(p.text),
         photos:(Array.isArray(p.photos)?p.photos:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=photos.length).map(n=>photos[n-1].id).filter(id=>segPh.has(id))}}).filter(o=>o.text);
+    {const STOP=new Set('this that there with from have about which were where what into over some looks look like also just then they here them very approximately around near along'.split(' '));
+     const words=t=>(String(t||'').toLowerCase().match(/[a-z]{4,}|\d+(?:\.\d+)?/g)||[]).filter(w=>!STOP.has(w)).map(w=>w.slice(0,5));
+     const have=new Set(props.flatMap(o=>words(o.text+' '+o.area+' '+o.el+' '+o.pos)));
+     const nz=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+     segs.forEach(sg=>String(sg.text||'').split(/(?<=[.!?])\s+/).forEach(sen=>{const w=[...new Set(words(sen))];if(w.length<3)return;const hit=w.filter(x=>have.has(x)).length;if(hit/w.length>=0.5)return;
+       const key=nz(sen).slice(0,25);
+       props.push({by:'',miss:true,kind:'note',area:sg.area||'',el:'',pos:'',orient:'',w:'',l:'',off:'',text:cap1(tidy(sen)).replace(/[.\s]*$/,'.'),photos:sg.photos.filter(id=>segPh.has(id)&&key&&nz((photos.find(x=>x.id===id)||{}).said).includes(key))})}))}
     propSegs=segs.map(s=>s.id);
     if(!props.length&&!photoChecks.length){msg.textContent='Claude did not find any observations in these notes. You can add them as plain notes instead.';return}
     msg.textContent='';const bad=photoChecks.filter(c=>!c.ok).length;
-    $('#wk-rev').innerHTML=`<h3>Proposed observations</h3><p class="hint">Check each one against what you saw.  Untick any you don't want.  You can edit them afterwards.</p>${props.map((o,i)=>`<label class="rv segc"><input type="checkbox" data-rv="${i}" checked><span><b>${esc(o.area||'General')}</b>${o.by==='claude'?' <i class="bad">Claude, from video: check on site</i>':''}<br>${esc(tidy(o.text))}${o.photos.length?`<span class="refs">${esc(refs(o.photos.map(num)))}</span>`:''}</span></label>`).join('')}
+    $('#wk-rev').innerHTML=`<h3>Proposed observations</h3><p class="hint">Check each one against what you saw.  Untick any you don't want.  You can edit them afterwards.</p>${props.map((o,i)=>`<label class="rv segc"><input type="checkbox" data-rv="${i}" checked><span><b>${esc(o.area||'General')}</b>${o.by==='claude'?' <i class="bad">Claude, from video: check on site</i>':''}${o.miss?' <i class="bad">Your note as dictated.  Claude did not write this one up.</i>':''}<br>${esc(tidy(o.text))}${o.photos.length?`<span class="refs">${esc(refs(o.photos.map(num)))}</span>`:''}</span></label>`).join('')}
     ${photoChecks.length?`<h3>Photos</h3><p class="hint">${bad?`Claude thinks ${bad} photo${bad>1?'s don\u2019t':' doesn\u2019t'} show what you were describing, so ${bad>1?'they are':'it is'} unticked.  `:''}Ticked photos are kept with Claude's caption.  Unticked photos will be deleted.</p><div class="pchk">${photoChecks.map((c,i)=>{const p=photos.find(x=>x.id===c.id);return`<label><img src="${thumb(p)}" alt="Photograph ${num(c.id)}"><input type="checkbox" data-pk="${i}"${c.ok?' checked':''} aria-label="Keep photograph ${num(c.id)}"><span><b>Photograph ${num(c.id)}</b>${c.ok?'':'<br><i class="bad">Doesn\u2019t match</i>'}<br>${esc(c.cap||p.caption||'')}</span></label>`}).join('')}</div>`:''}
     <div class="row"><button class="pri" data-a="wkadd">Add ticked items</button><button data-a="wkdiscard">Discard</button></div>`;
     $('#wk-rev').scrollIntoView({block:'start'})}
-const CHAT_PROMPT=`I am a forensic structural engineer in Australia. Below are notes I dictated during a building site inspection, by room, with photographs from my walkthrough video attached and named by photograph number. Some photographs were taken while I described something; others are frames taken every few seconds from the video.
+const CHAT_PROMPT=`${MARK}
+I am a forensic structural engineer in Australia. Below are notes I dictated during a building site inspection, by room, with photographs from my walkthrough video attached and named by photograph number. Some photographs were taken while I described something; others are frames taken every few seconds from the video.
 
 Please:
 1. Look at every photograph. Keep a photograph if it clearly shows what I was describing when it was taken, or, for a video frame, if it clearly shows a building element or defect worth recording. Drop it if it is blurred, accidental, a duplicate, or shows nothing useful. Give each kept photograph a short factual report caption.
-2. Write the Observations as plain physical statements in the past tense, for example "We observed a diagonal crack in the plasterboard wall lining above the door head.", with metric units (for example 1.5 mm). Record only what I said I saw or measured, without causes, opinions, severity ratings, recommendations or dimensions I didn't give.
+2. Write the Observations as plain physical statements in the past tense, in the form "We observed [what] in/on [which element] at [where].", with metric units (for example 1.5 mm). Write up every note below, in order: every room, elevation or element in my notes gets its own ROOM line and at least one ENGINEER line, and each distinct thing I described gets its own ENGINEER line.  Use only my notes and these photographs.  Record only what I said I saw or measured, without causes, opinions, severity ratings, recommendations or dimensions I didn't give.
 
 ${STYLE}
 3. Separately, list anything clearly visible in the photographs that I did not mention, such as cracking, staining, spalling or displacement. Describe only what is visible, say that it "appeared", give no dimensions and no causes.
@@ -803,12 +834,11 @@ If you have my imparta-report-writing skill, use it for style.
 
 ${CHECK}
 
-Reply in exactly this format, with nothing else, so my app can read it:
-PHOTO 4 | KEEP | View of the diagonal crack above the door head.
-PHOTO 5 | DROP | Ceiling, nothing of note.
-ROOM: Bedroom 2
-ENGINEER: We observed a diagonal crack in the plasterboard wall lining above the door head (Photograph 4).
-CLAUDE: The skirting below the window appeared to be displaced (Photograph 6).
+Reply in exactly this format, with nothing else, so my app can read it.  The lines in angle brackets are placeholders: replace them with this inspection's content and repeat the PHOTO, ROOM, ENGINEER and CLAUDE lines as many times as needed.
+PHOTO <number> | KEEP or DROP | <caption>
+ROOM: <room, elevation or element, as I named it>
+ENGINEER: <observation from my notes> (Photograph <number>)
+CLAUDE: <something visible that I did not mention> (Photograph <number>)
 DISCUSSION:
 <paragraph>
 
@@ -823,26 +853,30 @@ function showPaste(){const w=$('#wk-pastew');if(w)w.hidden=false;awaitReply=true
 const looksLikeReply=t=>/^\s*[>*\-•]*\s*(?:\*\*)?(PHOTO(?:GRAPH)?\s*\d+\s*\||ROOM\s*:|ENGINEER\s*:|CLAUDE\s*:)/im.test(t||'');
 async function readClaudeReply(auto){if(shKind!=='walk')return;let t='';
   try{t=await navigator.clipboard.readText()}catch(e){if(!auto){const ta=$('#wk-paste');if(ta){ta.focus()}toast('The phone did not allow reading the clipboard.  Long-press the box and tap Paste.')}return}
+  if(isEcho(t)){if(!auto)toast('That is the app\u2019s own request, not Claude\u2019s reply.  In the Claude app, tap Copy under Claude\u2019s reply, then try again.');return}
   if(!looksLikeReply(t)){if(!auto)toast('The copied text is not Claude\u2019s reply yet.  In the Claude app, tap Copy under Claude\u2019s reply, then try again.');return}
   const ta=$('#wk-paste');if(ta)ta.value=t;awaitReply=false;toast('Claude\u2019s reply picked up');useChatReply()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&awaitReply&&shKind==='walk')setTimeout(()=>readClaudeReply(true),600)});
 addEventListener('focus',()=>{if(awaitReply&&shKind==='walk')setTimeout(()=>readClaudeReply(true),600)});
 function refNums(t){const out=[];const re=/Photographs?\s+([\d][\d\s,]*(?:(?:and|to|&)\s*\d+)?)/gi;let m;while((m=re.exec(t))){const g=m[1];const r=g.match(/(\d+)\s*to\s*(\d+)/i);if(r){for(let i=+r[1];i<=+r[2]&&i-+r[1]<60;i++)out.push(i)}else(g.match(/\d+/g)||[]).forEach(x=>out.push(+x))}return out}
 function parseChatReply(txt){const checks=[],obsOut=[];let room='';
-  for(let line of String(txt||'').split(/\r?\n/)){if(/^\s*#*\s*(?:\*\*)?DISCUSSION\s*:?/i.test(line))break;line=line.replace(/^[\s>*\-•]+/,'').replace(/\*\*/g,'').trim();if(!line)continue;
+  for(let line of String(txt||'').split(/\r?\n/)){if(/^\s*#*\s*(?:\*\*)?DISCUSSION\s*:?/i.test(line))break;line=line.replace(/^[\s>*\-•]+/,'').replace(/\*\*/g,'').trim();if(!line||/<[^>]{2,}>/.test(line))continue;
     let m=line.match(/^PHOTO(?:GRAPH)?\s*(\d+)\s*\|\s*(KEEP|DROP)\s*\|\s*(.*)$/i);if(m){checks.push({photo:+m[1],matches:m[2].toUpperCase()==='KEEP',caption:m[3].trim()});continue}
     m=line.match(/^ROOM\s*:\s*(.+)$/i);if(m){room=m[1].trim();continue}
     m=line.match(/^(ENGINEER|CLAUDE)\s*:\s*(.+)$/i);if(m){const raw=m[2].trim();const nums=refNums(raw);const text=raw.replace(/\s*\((?:Photographs?\s[^)]*)\)\s*\.?\s*$/i,'').replace(/\s*\.$/,'')+'.';
       obsOut.push({area:room,kind:'note',element:'',position:'',orientation:'',width_mm:'',length_mm:'',offset_mm:'',text,photos:nums,source:m[1].toUpperCase()==='CLAUDE'?'claude':'engineer'})}}
   return{photo_checks:checks,observations:obsOut}}
 async function useChatReply(){const t=$('#wk-paste'),segs=pending();if(!t||!t.value.trim()){toast('Paste Claude\u2019s reply first');return}
+  if(isEcho(t.value)){$('#wk-msg').textContent='That is the app\u2019s own request to Claude, not Claude\u2019s reply.  Copy Claude\u2019s answer from the Claude app and paste it here.';return}
   const res=parseChatReply(t.value);if(!res.observations.length&&!res.photo_checks.length){$('#wk-msg').textContent='That reply isn\u2019t in the format the app reads.  Ask Claude to "reply in the PHOTO / ROOM / ENGINEER / CLAUDE format", then paste it again.';return}
   awaitReply=false;if(/DISCUSSION\s*:?/i.test(t.value)&&/CONCLUSION\s*:?/i.test(t.value))applyDc(t.value);showReview(res,segs)}
 async function shareToClaude(auto){const segs=pending();if(!segs.length){if(!auto)toast('No new notes to send');return false}
-  let text=CHAT_PROMPT;const files=[];const S2=cur.sec||{};if(paras(S2.inst).length)text+=`Instructions: ${paras(S2.inst).join('  ')}\n`;if(paras(S2.hist).length)text+=`Salient history: ${paras(S2.hist).join('  ')}\n`;
+  let text=CHAT_PROMPT;const files=[],want=[];const S2=cur.sec||{};if(paras(S2.inst).length)text+=`Instructions: ${paras(S2.inst).join('  ')}\n`;if(paras(S2.hist).length)text+=`Salient history: ${paras(S2.hist).join('  ')}\n`;
   for(const s of segs){text+=`\n${s.area||'Room not stated'}: ${s.text.trim()||'(photos only)'}`;
     for(const id of s.photos){const p=photos.find(x=>x.id===id);if(!p)continue;const n=num(id);text+=p.overview?`\n  Photograph ${n}: key overview photograph of the ${(p.area||'property').toLowerCase()}`:p.scan?`\n  Photograph ${n}: frame from the video`:`\n  Photograph ${n}, taken while I said: "${(p.said||p.caption||'').slice(0,300)}"`;
-      if(files.length<20){try{const r=await S.get('full',id);const b=r&&r.blob||p.thumb;files.push(new File([b],`Photograph ${n}.jpg`,{type:'image/jpeg'}))}catch(e){}}}}
+      want.push(p)}}
+  want.sort((a,b)=>(a.scan?1:0)-(b.scan?1:0));
+  for(const p of want.slice(0,20)){try{const r=await S.get('full',p.id);const b=r&&r.blob||p.thumb;files.push(new File([b],`Photograph ${num(p.id)}.jpg`,{type:'image/jpeg'}))}catch(e){}}
   const more=segs.reduce((a,s)=>a+s.photos.length,0)-files.length;
   if(more>0)text+=`\n\n(${more} more photographs were taken but not attached.)`;
   if(navigator.canShare&&files.length&&navigator.canShare({files,text})){try{await navigator.share({files,text});toast('Sent.  When Claude replies, copy its reply and paste it into Claude\u2019s reply below.');showPaste();return true}catch(e){if(e&&e.name==='AbortError'){showPaste();return true}if(auto)return false}}
@@ -878,9 +912,11 @@ function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
     rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)h.f({text:r[0].transcript});else interim+=r[0].transcript}if(interim)h.p({text:interim})};
     rec.onstart=()=>{running=true;h.s({state:'listening'})};
     rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){want=false;h.s({state:'idle',reason:e.error})}};
-    rec.onend=()=>{running=false;if(want&&!document.hidden){setTimeout(()=>{if(want&&!running){try{rec.start()}catch(x){h.s({state:'idle'})}}},120);return}h.s({state:'idle'})}}
-  return{start(){want=true;if(!rec)boot();if(!running){try{rec.start()}catch(e){}}return Promise.resolve()},
-    stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    rec.onend=()=>{running=false;if(want&&!document.hidden){setTimeout(kick,120);return}h.s({state:'idle'})}}
+  let fails=0,dog=null;
+  function kick(){if(!want||running||document.hidden)return;try{rec.start();fails=0}catch(x){if(++fails>=2){try{rec.abort()}catch(y){}boot();fails=0;try{rec.start()}catch(z){}}}}
+  return{start(){want=true;if(!rec)boot();if(!running){try{rec.start()}catch(e){}}clearInterval(dog);dog=setInterval(kick,2500);return Promise.resolve()},
+    stop(){want=false;clearInterval(dog);try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
     resume(){if(want&&!running&&rec){try{rec.start()}catch(e){}}},
     onPartial:f=>{h.p=f},onFinal:f=>{h.f=f},onState:f=>{h.s=f}}}
 const ST={'Queensland':'QLD','New South Wales':'NSW','Victoria':'VIC','South Australia':'SA','Western Australia':'WA','Tasmania':'TAS','Northern Territory':'NT','Australian Capital Territory':'ACT'};
@@ -1018,14 +1054,7 @@ function drawSample(v){const c=document.createElement('canvas');c.width=1200;c.h
     g.strokeStyle='#463c33';g.lineWidth=3;g.beginPath();[[780,252],[798,230],[808,206],[832,184],[842,160],[866,134],[878,108],[900,84]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();
     g.fillStyle='#a99d8b';g.fillRect(0,872,1200,28)}
   return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
-async function seed(){if(await S.get('meta','seeded'))return;await S.put('meta',1,'seeded');if((await S.all('insp')).length)return;
-  const id=uid(),now=Date.now();await S.put('insp',{id,addr:'12 Example Street, Sampleton QLD',ref:'EX-0001',date:today(),by:'',wx:'Fine and dry',sample:true,at:now,updated:now,lastArea:'Bedroom 2'});
-  const caps=[['Front elevation','General view of the dwelling.'],['Bedroom 2','View of the cracking above the door frame.']],ids=[];
-  for(let i=0;i<2;i++){const b=await drawSample(i),d=await decode(b),th=await jpeg(d,420,.72);d.done();const pid=uid();ids.push(pid);
-    await S.put('full',{id:pid,blob:b});await S.put('photos',{id:pid,inspId:id,ord:i+1,area:caps[i][0],caption:caps[i][1],takenAt:now,thumb:th})}
-  const c={id:uid(),inspId:id,kind:'crack',area:'Bedroom 2',el:'plasterboard wall lining',pos:'extending from the top corner of the door frame towards the ceiling',orient:'diagonal',w:'1.5',l:'450',off:'',extra:'',custom:false,photos:[ids[1]],at:now,ord:2};c.text=crackSentence(c);
-  await S.put('obs',{id:uid(),inspId:id,kind:'note',area:'Front elevation',el:'',pos:'',orient:'',w:'',l:'',off:'',extra:'',text:'The dwelling is a single storey brick veneer house with a pitched tiled roof.',custom:false,photos:[ids[0]],at:now,ord:1});
-  await S.put('obs',c)}
+async function seed(){}
 
 /* ---------- start ---------- */
 function snap(){let draft=null;if(shKind==='obs'&&od)draft={k:'obs',od};else if(shKind==='insp'&&$('#in-addr'))draft={k:'insp',ref:shRef,f:readInsp()};else if(shKind==='walk')draft={k:'walk',room:walkRoom};return{curId:cur?cur.id:null,tab,draft}}

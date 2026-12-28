@@ -548,7 +548,7 @@ function renderWalkList(){const el=$('#wk-list');if(!el)return;const W=cur.walk|
   syncWalkUI()}
 function syncWalkUI(){if(shKind!=='walk')return;const a=$('#wk-ai');syncRec();
   const n=(cur.walk||[]).filter(s=>!s.done&&(s.text.trim()||s.photos.length)).length,p=$('#wk-plain');if(p)p.disabled=!n;if(a)a.disabled=!n;
-  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Record, point the camera at what you are describing and talk, for example "this is bedroom two, diagonal crack above the door, about 2 mm wide". The app takes the sharpest frame for each thing you describe and files it under the room you named.'+(claudeKey()?'':'  To have Claude check the photos and write the notes, add your Claude API key in Settings.'):(dictKnown?'Tap Record, then use the microphone on your keyboard to describe what you see, starting with the room, for example "This is bedroom two".  Each pause becomes a note and a photo.':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
+  const h=$('#wk-help');if(h)h.textContent=dict?'Tap Record, point the camera at what you are describing and talk, for example "this is bedroom two, diagonal crack above the door, about 2 mm wide". The app takes the sharpest frame for each thing you describe and files it under the room you named.'+(claudeKey()?'':'  When you stop, the app opens the share screen: tap Claude.  When Claude has replied, tap Copy under its reply and come back here; the app picks it up.'):(dictKnown?'Tap Record, then use the microphone on your keyboard to describe what you see, starting with the room, for example "This is bedroom two".  Each pause becomes a note and a photo.':'Say or type the room as you enter it, for example "this is bedroom two", then describe what you see.');markMics()}
 function tagCam(){const t=$('#wk-tag');if(t)t.textContent=(walkRoom||'No room set')+(walkSpot?', '+walkSpot:'')+'  ·  next is Photograph '+(photos.length+1)}
 async function lockScreen(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){wakeLock=null}}
 function relLock(){try{wakeLock?.release()}catch(e){}wakeLock=null}
@@ -568,10 +568,10 @@ function openWalk(){if(!cur)return;cur.walk=cur.walk||[];walkRoom=walkRoom||cur.
   <h3>Readings</h3><div id="wk-meas"></div>
   <div class="three"><div><label for="mt-type">Reading</label><select id="mt-type"><option value="crack">Crack width (mm)</option><option value="level">Floor level (mm)</option><option value="moist">Moisture (%)</option><option value="other">Other</option></select></div><div><label for="mt-val">Value</label><input id="mt-val" inputmode="decimal" autocomplete="off"></div><div><label for="mt-spot">Wall or spot</label><input id="mt-spot" autocomplete="off" placeholder="north wall"></div></div>
   <div class="row"><button data-a="mtadd">Add reading</button></div>
-  <div class="row"><button class="pri" data-a="wkai" id="wk-ai">Check photos and write notes with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
-  <div class="row"><button data-a="wkshare" id="wk-share">Send to the Claude app (no API key)</button></div>
-  <div id="wk-pastew" hidden><label for="wk-paste">Claude’s reply</label><textarea id="wk-paste" rows="4" placeholder="Paste Claude's whole reply here"></textarea><div class="row"><button class="pri" data-a="wkparse">Use Claude’s reply</button></div></div>
-  <p class="hint">Sends your notes and these photos to the Claude app on your phone, using your normal Claude plan.  Pick Claude in the share list.  Claude replies with the checked photos and observations in the chat, ready to copy into your report.</p>
+  <div class="row"><button class="pri" data-a="wkai" id="wk-ai">Write up with Claude</button><button data-a="wkplain" id="wk-plain">Add as plain notes</button></div>
+  <div class="row" id="wk-sharerow"><button data-a="wkshare" id="wk-share">Send to the Claude app</button></div>
+  <div id="wk-pastew" hidden><label for="wk-paste">Claude’s reply</label><textarea id="wk-paste" rows="4" placeholder="Paste Claude's whole reply here"></textarea><div class="row"><button class="pri" data-a="wkclip">Paste Claude’s reply</button><button data-a="wkparse">Use the text above</button></div></div>
+  <p class="hint">Sends your notes and these photos to the Claude app on your phone, using your normal Claude plan.  Pick Claude in the share list.  When Claude has replied, tap Copy under its reply and come back: the app reads it and files the observations and photos.</p>
   <p class="hint" id="wk-msg"></p><div id="wk-rev"></div></div>`,'walk',cur.id);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('#wk-cam').hidden=true;
   renderWalkList();renderMeas();syncOver();tagCam();lockScreen()}
@@ -719,7 +719,15 @@ CLAUDE: The skirting below the window appeared to be displaced (Photograph 6).
 
 Notes:
 `;
-function showPaste(){const w=$('#wk-pastew');if(w)w.hidden=false}
+let awaitReply=false;
+function showPaste(){const w=$('#wk-pastew');if(w)w.hidden=false;awaitReply=true}
+const looksLikeReply=t=>/^\s*[>*\-•]*\s*(?:\*\*)?(PHOTO(?:GRAPH)?\s*\d+\s*\||ROOM\s*:|ENGINEER\s*:|CLAUDE\s*:)/im.test(t||'');
+async function readClaudeReply(auto){if(shKind!=='walk')return;let t='';
+  try{t=await navigator.clipboard.readText()}catch(e){if(!auto){const ta=$('#wk-paste');if(ta){ta.focus()}toast('The phone did not allow reading the clipboard.  Long-press the box and tap Paste.')}return}
+  if(!looksLikeReply(t)){if(!auto)toast('The copied text is not Claude\u2019s reply yet.  In the Claude app, tap Copy under Claude\u2019s reply, then try again.');return}
+  const ta=$('#wk-paste');if(ta)ta.value=t;awaitReply=false;toast('Claude\u2019s reply picked up');useChatReply()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&awaitReply&&shKind==='walk')setTimeout(()=>readClaudeReply(true),600)});
+addEventListener('focus',()=>{if(awaitReply&&shKind==='walk')setTimeout(()=>readClaudeReply(true),600)});
 function refNums(t){const out=[];const re=/Photographs?\s+([\d][\d\s,]*(?:(?:and|to|&)\s*\d+)?)/gi;let m;while((m=re.exec(t))){const g=m[1];const r=g.match(/(\d+)\s*to\s*(\d+)/i);if(r){for(let i=+r[1];i<=+r[2]&&i-+r[1]<60;i++)out.push(i)}else(g.match(/\d+/g)||[]).forEach(x=>out.push(+x))}return out}
 function parseChatReply(txt){const checks=[],obsOut=[];let room='';
   for(let line of String(txt||'').split(/\r?\n/)){line=line.replace(/^[\s>*\-•]+/,'').replace(/\*\*/g,'').trim();if(!line)continue;
@@ -730,7 +738,7 @@ function parseChatReply(txt){const checks=[],obsOut=[];let room='';
   return{photo_checks:checks,observations:obsOut}}
 async function useChatReply(){const t=$('#wk-paste'),segs=pending();if(!t||!t.value.trim()){toast('Paste Claude\u2019s reply first');return}
   const res=parseChatReply(t.value);if(!res.observations.length&&!res.photo_checks.length){$('#wk-msg').textContent='That reply isn\u2019t in the format the app reads.  Ask Claude to "reply in the PHOTO / ROOM / ENGINEER / CLAUDE format", then paste it again.';return}
-  showReview(res,segs)}
+  awaitReply=false;showReview(res,segs)}
 async function shareToClaude(auto){const segs=pending();if(!segs.length){if(!auto)toast('No new notes to send');return false}
   let text=CHAT_PROMPT;const files=[];
   for(const s of segs){text+=`\n${s.area||'Room not stated'}: ${s.text.trim()||'(photos only)'}`;
@@ -878,7 +886,7 @@ const A={
   mtadd:()=>{const v=($('#mt-val').value||'').trim();if(!/^-?\d+(\.\d+)?$/.test(v)){toast('Enter a number');return}addReading({type:$('#mt-type').value,value:v},walkRoom,($('#mt-spot').value||'').trim()||walkSpot,'',Date.now());$('#mt-val').value='';toast('Reading added')},
   mdel:b=>{const i=(cur.meas||[]).findIndex(m=>m.id===b.dataset.id);if(i<0)return;const m=cur.meas.splice(i,1)[0];saveWalk(true);renderMeas();toast('Reading removed',()=>{cur.meas.splice(i,0,m);saveWalk(true);renderMeas()})},
   wkshare:()=>shareToClaude(),wkparse:()=>useChatReply(),
-  wkai:b=>{if(!claudeKey()){closeSheet();openSettings();toast('Add your Claude API key first');return}aiConvert(b)},wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
+  wkai:b=>{if(!claudeKey()){shareToClaude();return}aiConvert(b)},wkclip:()=>readClaudeReply(false),wkplain:()=>plainConvert(),wkadd:()=>addProposals(),wkdiscard:()=>{props=null;$('#wk-rev').innerHTML=''},
   undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
